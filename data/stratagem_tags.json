@@ -1,39 +1,74 @@
 {
   "_meta": {
-    "description": "人工維護之戰術功能標籤與護甲詞條表。爬蟲腳本（fetch_*.ps1）禁止覆蓋本檔案。",
-    "schema_version": "1.0",
-    "updated_at": "2026-12-27"
+    "description": "人工維護之戰術功能標籤、支援武器連結表、戰備實戰特性與護甲詞條表（對應新版八維架構）。爬蟲腳本禁止覆蓋本檔案。",
+    "schema_version": "2.0",
+    "updated_at": "2026-12-28",
+    "axes": ["chaff", "medium", "antiTank", "waveClear", "demolition", "cc", "mobilityEscape", "survivability"]
   },
+  "support_weapon_map": {
+    "machine_gun": ["mg_43_machine_gun"],
+    "stalwart": ["m_105_stalwart"],
+    "heavy_machine_gun": ["mg_206_heavy_machine_gun"],
+    "bullet_storm": ["mgx_42_bullet_storm"],
+    "maxigun": ["m_1000_maxigun"],
+    "anti_materiel_rifle": ["apw_1_anti_materiel_rifle"],
+    "autocannon": ["ac_8_autocannon_m1", "ac_8_autocannon_m2"],
+    "railgun": ["rs_422_railgun", "rs_422_railgun_unsafe"],
+    "grenade_launcher": ["gl_21_grenade_launcher"],
+    "belt_fed_grenade_launcher": ["gl_28_belt_fed_grenade_launcher"],
+    "de_escalator": ["gl_52_de_escalator"],
+    "flamethrower": ["flam_40_flamethrower"],
+    "cremator": ["b_flam_80_cremator"],
+    "sterilizer": ["tx_41_sterilizer"],
+    "arc_thrower": ["arc_3_arc_thrower"],
+    "laser_cannon": ["las_98_laser_cannon"],
+    "quasar_cannon": ["las_99_quasar_cannon"],
+    "nova": ["las_44_nova"],
+    "epoch": ["plas_45_epoch_m1", "plas_45_epoch_m2"],
+    "expendable_anti_tank": ["eat_17_expendable_anti_tank"],
+    "expendable_napalm": ["eat_700_expendable_napalm"],
+    "leveller": ["eat_411_leveller"],
+    "commando": ["mls_4x_commando"],
+    "recoilless_rifle": ["gr_8_recoilless_rifle_m1", "gr_8_recoilless_rifle_m2"],
+    "spear": ["faf_14_spear"],
+    "airburst_rocket_launcher": ["rl_77_airburst_rocket_launcher_m1", "rl_77_airburst_rocket_launcher_m2"],
+    "w_a_s_p_launcher": ["sta_x3_w_a_s_p_launcher_m1", "sta_x3_w_a_s_p_launcher_m2"],
+    "speargun": ["s_11_speargun"],
+    "shield_piercer": ["di_2_shield_piercer"],
+    "meltagun": ["40_k_meltagun"],
+    "apex": ["amw_20_apex"]
+  },
+  "pierce_shield_weapons": ["gp_20_ultimatum", "eat_411_leveller"],
   "stratagems": {
     "jump_pack": {
       "tags": ["mobility_burst", "disengage_leap", "verticality"],
-      "functional_scores": { "mobility": 9.5, "disengage": 9.0, "survivability": 2.5 },
-      "notes": "短冷卻高機動噴射跳躍，可一鍵跳出包圍或上高台。"
+      "functional_scores": { "mobilityEscape": 9.5, "survivability": 2.5 },
+      "notes": "短冷卻高機動噴射跳躍，可一鍵跳出包圍、拉距離或上高台。"
     },
     "hover_pack": {
       "tags": ["mobility_vertical", "disengage_leap", "high_ground"],
-      "functional_scores": { "mobility": 8.0, "disengage": 7.5, "survivability": 2.5 },
+      "functional_scores": { "mobilityEscape": 8.0, "survivability": 2.5 },
       "notes": "滯空懸浮背包，適合跨地形與躲避近戰蟲群。"
     },
     "warp_pack": {
       "tags": ["mobility_burst", "disengage_blink"],
-      "functional_scores": { "mobility": 9.5, "disengage": 9.5, "survivability": 3.0 },
+      "functional_scores": { "mobilityEscape": 9.8, "survivability": 3.0 },
       "notes": "瞬間傳送位移，極強脫戰與拉槍線能力。"
     },
     "supply_pack": {
       "tags": ["supply_synergy", "stim_sustain", "grenade_sustain"],
-      "functional_scores": { "survivability": 5.5, "disengage": 2.0 },
+      "functional_scores": { "survivability": 5.5, "mobilityEscape": 1.5 },
       "synergy": { "ammo_sustain_mult": 2.0, "extra_stims": 8, "extra_grenades": 8 },
       "notes": "提供 4 份隨身補給（彈藥＋治療針＋手榴彈），大幅拉升整套配裝續航與治療針容錯。"
     },
     "shield_generator_pack": {
       "tags": ["shield_personal", "stagger_resist", "survivability"],
-      "functional_scores": { "survivability": 9.5, "disengage": 6.5 },
+      "functional_scores": { "survivability": 9.5, "mobilityEscape": 2.0 },
       "notes": "個人能量護盾，防斷腿、防擊飛、防酸液減速與流彈秒殺。"
     },
     "ballistic_shield_backpack": {
       "tags": ["shield_directional", "one_handed_synergy", "survivability"],
-      "functional_scores": { "survivability": 8.5, "mobility": -0.5 },
+      "functional_scores": { "survivability": 8.5, "mobilityEscape": -0.5 },
       "notes": "正面實體防彈盾，搭配單手武器可硬扛機器人機槍火力。"
     },
     "directional_shield": {
@@ -43,215 +78,346 @@
     },
     "shield_generator_relay": {
       "tags": ["shield_dome", "team_cover", "survivability"],
-      "functional_scores": { "survivability": 8.0, "disengage": 4.0 },
+      "functional_scores": { "survivability": 8.2 },
       "notes": "大範圍陣地護盾穹頂，提供團隊正面抗壓與重整空間。"
     },
     "portable_hellbomb": {
-      "tags": ["demo_50_all", "suicide_risk", "area_nuke"],
-      "functional_scores": { "demo_override": 9.0, "survivability": -2.0 },
-      "notes": "背在身上的 Demo 50 核彈，可強拆干擾塔與一切大型建築，但操作風險高。"
+      "tags": ["pierce_shield_spawner", "demo_50_all", "suicide_risk", "area_nuke"],
+      "functional_scores": { "waveClear": 8.5, "antiTank": 8.0, "demolition": 9.5, "survivability": -2.0 },
+      "notes": "背在身上的 Demo 50 核彈，可穿盾強拆光能曲速船、干擾塔與一切大型建築，但操作風險高。"
+    },
+    "c4_pack": {
+      "tags": ["demo_pack", "anti_heavy"],
+      "functional_scores": { "demolition": 8.5, "antiTank": 6.5, "waveClear": 4.5 },
+      "notes": "可攜式遙控炸藥包，擅長拆建築與設伏爆破重甲。"
+    },
+    "solo_silo": {
+      "tags": ["pierce_shield_spawner", "anti_heavy", "demo_high"],
+      "functional_scores": { "antiTank": 8.5, "waveClear": 7.5, "demolition": 8.0 },
+      "notes": "遙控導引飛彈，高穿甲爆發且可穿盾拆毀大型據點。"
     },
     "orbital_smoke_strike": {
-      "tags": ["smoke_los_break", "disengage", "objective_cover"],
-      "functional_scores": { "disengage": 9.0, "survivability": 3.5 },
-      "notes": "大範圍軌道煙霧切斷敵方視線，對機器人與光能者脫戰極效。"
+      "tags": ["smoke_los_break", "disengage", "non_lethal_strike"],
+      "functional_scores": { "mobilityEscape": 8.8, "survivability": 3.0, "chaff": 0, "medium": 0, "antiTank": 0, "waveClear": 0, "demolition": 1.5 },
+      "notes": "大範圍軌道煙霧切斷敵方視線，對機器人與光能者脫戰極效（彈體直擊偶可砸建築但不作常規拆巢）。"
     },
     "eagle_smoke_strike": {
-      "tags": ["smoke_los_break", "disengage", "fast_call", "demo_20_shell"],
-      "functional_scores": { "disengage": 9.5, "survivability": 4.0 },
+      "tags": ["smoke_los_break", "disengage", "fast_call", "non_lethal_strike"],
+      "functional_scores": { "mobilityEscape": 9.2, "survivability": 3.5, "chaff": 0, "medium": 0, "antiTank": 0, "waveClear": 0, "demolition": 2.5 },
       "notes": "多次快速呼叫煙霧牆，掩護撤退與推點，彈體直擊亦可砸毀製造廠。"
     },
     "orbital_ems_strike": {
-      "tags": ["ems_lock", "cc_zone", "disengage_stall"],
-      "functional_scores": { "cc_override": 9.5, "disengage": 7.5 },
-      "notes": "短冷卻大範圍靜電定身（除巨型單位外全場癱瘓），極佳控場兼撤退。"
+      "tags": ["ems_lock", "cc_zone", "non_lethal_strike"],
+      "functional_scores": { "cc": 9.5, "mobilityEscape": 3.0, "chaff": 0, "medium": 0, "antiTank": 0, "waveClear": 2.0, "demolition": 1.0 },
+      "notes": "短冷卻大範圍靜電定身（除巨型單位外全場癱瘓），極佳控場兼拖延。"
     },
     "orbital_gas_strike": {
-      "tags": ["gas_confusion", "cc_zone", "disengage_stall", "demo_40_shell"],
-      "functional_scores": { "cc_override": 9.0, "disengage": 8.0 },
-      "notes": "75 秒超短冷卻毒氣混亂＋持續傷害，彈體直擊亦可拆蟲穴／製造廠。"
+      "tags": ["gas_confusion", "cc_zone", "pierce_shield_spawner", "area_denial"],
+      "functional_scores": { "chaff": 4.5, "medium": 3.5, "waveClear": 7.5, "cc": 9.0, "mobilityEscape": 3.0 },
+      "notes": "75 秒超短冷卻毒氣混亂＋持續傷害，彈體直擊（Demo 50）可穿盾直拆曲速船／蟲穴／製造廠。"
     },
     "eagle_gas_airstrike": {
-      "tags": ["gas_confusion", "cc_zone", "disengage_stall"],
-      "functional_scores": { "cc_override": 9.0, "disengage": 8.5 },
+      "tags": ["gas_confusion", "cc_zone", "area_denial"],
+      "functional_scores": { "chaff": 4.0, "medium": 3.0, "waveClear": 8.0, "cc": 9.0, "mobilityEscape": 3.5 },
       "notes": "線狀大面積毒氣覆蓋，多次呼叫強效混亂封路。"
     },
+    "eagle_500kg_bomb": {
+      "tags": ["pierce_shield_spawner", "burst_heavy", "demo_50_all"],
+      "functional_scores": { "antiTank": 9.0, "waveClear": 8.2, "medium": 6.5 },
+      "notes": "高爆發 2000 傷 AP7＋Demo 50，飛鷹升級後 2 發／輪；直擊可穿盾直拆曲速船與闊步蟲巨穴。"
+    },
+    "eagle_airstrike": {
+      "tags": ["versatile_strike", "demo_40_line"],
+      "functional_scores": { "chaff": 4.5, "medium": 7.5, "antiTank": 7.2, "waveClear": 8.5 },
+      "notes": "橫向 5 枚高爆彈萬金油，兼顧清中重甲、洗地與快速掃蕩據點。"
+    },
+    "eagle_cluster_bomb": {
+      "tags": ["wave_specialist", "friendly_fire_risk"],
+      "functional_scores": { "chaff": 5.0, "medium": 5.5, "antiTank": 1.0, "waveClear": 9.6, "demolition": 1.5, "survivability": -0.5 },
+      "notes": "超大面積集束子彈幕（升級後 5 發／輪），危機時刻清空整波輕中甲海天花板。"
+    },
+    "eagle_napalm_airstrike": {
+      "tags": ["fire_dot", "area_denial", "wave_specialist"],
+      "functional_scores": { "chaff": 4.5, "medium": 5.5, "antiTank": 2.0, "waveClear": 9.0, "demolition": 2.5 },
+      "notes": "橫向火牆持續封鎖增援點與蟲潮，清場兼阻斷追兵。"
+    },
+    "eagle_strafing_run": {
+      "tags": ["fast_call", "linear_clear", "shield_stripper"],
+      "functional_scores": { "chaff": 5.5, "medium": 7.2, "antiTank": 4.5, "waveClear": 7.5, "demolition": 6.5 },
+      "notes": "極快反應的 AP5 機砲掃射（升級後 5 發／輪），能瞬間破光能護盾、拆製造廠與清直線巡邏隊。"
+    },
+    "eagle_110mm_rocket_pods": {
+      "tags": ["auto_target_heavy"],
+      "functional_scores": { "antiTank": 7.8, "medium": 5.5, "waveClear": 2.0, "demolition": 5.5 },
+      "notes": "自動鎖定範圍內最大型重甲目標，對坦克／砲塔／製造廠穩定收頭。"
+    },
+    "buzzard_napalm_barrage": {
+      "tags": ["fire_dot", "area_denial", "wave_specialist"],
+      "functional_scores": { "waveClear": 9.0, "medium": 5.0, "antiTank": 2.5 },
+      "notes": "大範圍燃燒轟炸封鎖戰場。"
+    },
+    "buzzard_mini_nuke_strike": {
+      "tags": ["pierce_shield_spawner", "demo_50_all", "area_nuke"],
+      "functional_scores": { "antiTank": 9.5, "waveClear": 9.8, "demolition": 9.5, "medium": 8.0 },
+      "notes": "迷你核彈等級範圍爆破與最高等級建築破壞。"
+    },
+    "orbital_precision_strike": {
+      "tags": ["pierce_shield_spawner", "demo_50_all", "burst_heavy"],
+      "functional_scores": { "antiTank": 8.5, "waveClear": 5.0, "medium": 5.0 },
+      "notes": "80 秒短冷卻精準重砲（AP8 / Demo 50），可穿盾直拆曲速船與單點秒殺重甲。"
+    },
+    "orbital_railcannon_strike": {
+      "tags": ["auto_target_heavy"],
+      "functional_scores": { "antiTank": 8.8, "waveClear": 1.0, "demolition": 4.5 },
+      "notes": "無腦鎖定單體重甲必殺，冷卻偏長但救命穩定度極高。"
+    },
+    "orbital_gatling_barrage": {
+      "tags": ["fast_cd", "area_denial", "shield_stripper"],
+      "functional_scores": { "chaff": 5.0, "medium": 7.0, "antiTank": 4.5, "waveClear": 8.2, "demolition": 3.5 },
+      "notes": "70 秒超短冷卻 AP5 連續轟炸，專門壓住蟲穴噴發口與打破光能護盾。"
+    },
+    "orbital_airburst_strike": {
+      "tags": ["fast_cd", "wave_specialist"],
+      "functional_scores": { "chaff": 5.0, "medium": 6.5, "antiTank": 2.0, "waveClear": 8.8, "demolition": 2.0 },
+      "notes": "90 秒四輪空爆破片覆蓋，專門清空蟲洞噴發與空降小怪潮。"
+    },
+    "orbital_napalm_barrage": {
+      "tags": ["fire_dot", "area_denial", "wave_specialist"],
+      "functional_scores": { "chaff": 4.5, "medium": 6.5, "antiTank": 3.0, "waveClear": 10.0, "demolition": 2.5 },
+      "notes": "全遊戲最頂級危機洗地救場大招，把整片失控蟲潮／增援海直接按死在火海裡。"
+    },
+    "orbital_120mm_he_barrage": {
+      "tags": ["pierce_shield_spawner", "demo_50_all", "wave_specialist"],
+      "functional_scores": { "antiTank": 7.5, "medium": 7.5, "waveClear": 8.8 },
+      "notes": "密集 120mm 高爆彈幕，壓制中型據點與整波重裝增援極佳。"
+    },
+    "orbital_380mm_he_barrage": {
+      "tags": ["pierce_shield_spawner", "demo_50_all", "wave_specialist", "friendly_fire_risk"],
+      "functional_scores": { "antiTank": 8.5, "medium": 7.5, "waveClear": 9.2, "survivability": -0.5 },
+      "notes": "超大範圍 380mm 毀滅彈幕，單顆拆大型重甲巢穴／飛船群與壓制大型增援。"
+    },
+    "orbital_walking_barrage": {
+      "tags": ["pierce_shield_spawner", "demo_50_all", "wave_specialist"],
+      "functional_scores": { "antiTank": 8.0, "medium": 7.5, "waveClear": 8.8 },
+      "notes": "推進式 380mm 彈幕，安全向前掃平據點與大型防線。"
+    },
+    "orbital_laser": {
+      "tags": ["pierce_shield_spawner", "demo_50_all", "auto_track", "wave_specialist"],
+      "functional_scores": { "chaff": 4.5, "medium": 8.0, "antiTank": 8.2, "waveClear": 8.8, "demolition": 7.5 },
+      "notes": "自動追敵 AP6 高溫光束，可清場兼掃平整個中型據點（含曲速船），限用 3 次。"
+    },
     "machine_gun_sentry": {
-      "tags": ["sentry_decoy", "rear_guard", "fast_cd"],
-      "functional_scores": { "disengage": 7.5, "survivability": 3.0 },
-      "notes": "90 秒超短冷卻，實戰極適合丟在側翼吸仇恨斷後與補清雜。"
+      "tags": ["sentry_decoy", "rear_guard", "fast_cd", "anti_air_light"],
+      "functional_scores": { "chaff": 7.8, "medium": 5.5, "waveClear": 6.5, "mobilityEscape": 2.0, "survivability": 2.5 },
+      "notes": "90 秒超短冷卻中穿哨戒，極適合丟側翼吸仇恨斷後、補清雜與打飛天怪。"
     },
     "gatling_sentry": {
-      "tags": ["sentry_decoy", "rear_guard", "friendly_fire_risk"],
-      "functional_scores": { "disengage": 6.5, "survivability": 2.5 },
-      "notes": "極高瞬間清雜火力，可架設封鎖線或吸怪斷後。"
+      "tags": ["sentry_decoy", "rear_guard", "friendly_fire_risk", "anti_air_light"],
+      "functional_scores": { "chaff": 8.5, "medium": 6.5, "waveClear": 8.2, "mobilityEscape": 1.8, "survivability": 2.0 },
+      "notes": "極高瞬間清雜與洗地火力，可架設封鎖線壓制整波小怪。"
     },
     "autocannon_sentry": {
-      "tags": ["sentry_decoy", "rear_guard", "heavy_stagger"],
-      "functional_scores": { "disengage": 6.0, "cc_bonus": 4.0 },
-      "notes": "AP4 遠程火力支援與重型硬直打斷，兼顧反甲與斷後。"
+      "tags": ["sentry_decoy", "rear_guard", "heavy_stagger", "anti_air"],
+      "functional_scores": { "chaff": 3.5, "medium": 8.5, "antiTank": 8.5, "waveClear": 6.5, "cc": 5.0, "mobilityEscape": 1.5, "survivability": 2.0 },
+      "notes": "AP5 遠程火力支援與重型硬直打斷，兼顧反中重甲、防空與斷後。"
     },
     "rocket_sentry": {
-      "tags": ["sentry_decoy", "rear_guard", "anti_heavy"],
-      "functional_scores": { "disengage": 6.0 },
-      "notes": "遠距離反重甲哨戒砲，可拉開戰線吸仇恨。"
+      "tags": ["sentry_decoy", "rear_guard", "anti_heavy", "anti_air"],
+      "functional_scores": { "chaff": 3.0, "medium": 7.5, "antiTank": 8.8, "waveClear": 6.0, "cc": 4.0, "mobilityEscape": 1.5, "survivability": 2.0 },
+      "notes": "長射程反重甲與打砲艇／魟艦王牌哨戒，穩定拉開戰線。"
     },
     "ems_mortar_sentry": {
       "tags": ["ems_lock", "cc_zone", "rear_guard", "safe_friendly"],
-      "functional_scores": { "cc_override": 9.5, "disengage": 7.0, "survivability": 4.0 },
-      "notes": "無友軍傷害的遠距全自動靜電控場，大幅降低團隊壓力。"
+      "functional_scores": { "cc": 9.5, "waveClear": 3.5, "mobilityEscape": 2.0, "survivability": 4.0 },
+      "notes": "無友軍傷害的遠距全自動靜電控場，大幅降低陣地壓力。"
     },
     "gas_mortar_sentry": {
       "tags": ["gas_confusion", "cc_zone", "rear_guard"],
-      "functional_scores": { "cc_override": 9.0, "disengage": 7.5 },
+      "functional_scores": { "cc": 9.0, "chaff": 4.0, "waveClear": 5.5, "mobilityEscape": 2.0, "survivability": 3.0 },
       "notes": "遠距自動毒氣迫擊砲，持續施加混亂控場。"
     },
     "mortar_sentry": {
       "tags": ["sentry_indirect", "friendly_fire_risk"],
-      "functional_scores": { "disengage": 4.5, "survivability": -0.5 },
-      "notes": "間接曲射高爆火力，近身戰易誤傷隊友。"
+      "functional_scores": { "chaff": 5.5, "medium": 7.5, "waveClear": 7.5, "survivability": -0.5 },
+      "notes": "間接曲射高爆火力，對中甲據點壓制力強，但近身戰易誤傷隊友。"
     },
     "flame_sentry": {
-      "tags": ["sentry_decoy", "area_denial"],
-      "functional_scores": { "disengage": 5.5 },
-      "notes": "近距火焰封鎖路口與斷後。"
+      "tags": ["sentry_decoy", "area_denial", "fire_dot"],
+      "functional_scores": { "chaff": 7.2, "medium": 6.0, "waveClear": 7.2, "mobilityEscape": 1.5 },
+      "notes": "短冷卻近距火焰封鎖路口與斷後。"
     },
     "laser_sentry": {
-      "tags": ["sentry_decoy", "rear_guard"],
-      "functional_scores": { "disengage": 6.0 },
-      "notes": "雷射持續點殺哨戒砲，協助清理側翼。"
+      "tags": ["sentry_decoy", "rear_guard", "anti_air_light"],
+      "functional_scores": { "chaff": 7.5, "medium": 6.5, "waveClear": 6.0, "mobilityEscape": 1.5, "survivability": 2.0 },
+      "notes": "雷射持續點殺哨戒砲，無彈藥限制並可點燃目標。"
     },
     "tesla_tower": {
       "tags": ["area_denial", "cc_arc", "friendly_fire_risk"],
-      "functional_scores": { "cc_bonus": 6.5, "disengage": 6.0, "survivability": -1.0 },
-      "notes": "極強路口封鎖與電弧硬直，但需遠離避免電死隊友。"
+      "functional_scores": { "chaff": 8.0, "medium": 7.5, "antiTank": 3.5, "waveClear": 8.8, "cc": 7.5, "mobilityEscape": 1.5, "survivability": -1.0 },
+      "notes": "極強路口封鎖、洗地與電弧硬直，但需遠離避免電死隊友。"
     },
     "guard_dog": {
-      "tags": ["drone_auto", "rear_guard", "ap3_support"],
-      "functional_scores": { "disengage": 5.5, "survivability": 4.0 },
-      "notes": "自動瞄頭中穿護衛犬，隨時防背刺與補傷。"
+      "tags": ["drone_auto", "rear_guard", "ap3_support", "anti_air_light"],
+      "functional_scores": { "chaff": 8.2, "medium": 7.8, "waveClear": 4.0, "mobilityEscape": 1.5, "survivability": 4.0 },
+      "notes": "自動精準爆頭中穿護衛犬，極強日常清雜與中甲補傷，隨時防背刺。"
     },
     "rover": {
       "tags": ["drone_auto", "rear_guard", "infinite_ammo"],
-      "functional_scores": { "disengage": 5.0, "survivability": 3.5 },
-      "notes": "雷射護衛犬持續清小怪與預警後方敵人。"
+      "functional_scores": { "chaff": 8.5, "medium": 4.5, "waveClear": 4.5, "mobilityEscape": 1.5, "survivability": 3.5 },
+      "notes": "無限續航雷射護衛犬，持續清小怪與預警後方敵人。"
     },
     "dog_breath": {
-      "tags": ["drone_auto", "gas_confusion", "cc_personal", "disengage_stall"],
-      "functional_scores": { "cc_override": 8.5, "disengage": 8.0, "survivability": 6.0 },
+      "tags": ["drone_auto", "gas_confusion", "cc_personal"],
+      "functional_scores": { "chaff": 4.5, "cc": 8.8, "mobilityEscape": 3.0, "survivability": 6.0 },
       "notes": "自動對靠近的敵人噴毒氣致盲混亂，貼臉防身與脫戰神裝。"
     },
     "hot_dog": {
       "tags": ["drone_auto", "fire_dot", "rear_guard"],
-      "functional_scores": { "disengage": 5.0, "survivability": 3.0 },
+      "functional_scores": { "chaff": 7.5, "medium": 5.5, "waveClear": 5.0, "survivability": 3.0 },
       "notes": "火焰護衛犬自動點燃近身目標。"
     },
     "k_9": {
       "tags": ["drone_auto", "cc_arc", "friendly_fire_risk"],
-      "functional_scores": { "cc_override": 7.5, "disengage": 5.5, "survivability": 3.0 },
+      "functional_scores": { "chaff": 6.5, "medium": 6.5, "cc": 8.0, "survivability": 2.5 },
       "notes": "電弧護衛犬附帶強硬直／暈眩控場。"
     },
     "gunner_frv": {
       "tags": ["vehicle_mobility", "team_transport", "disengage_escape"],
-      "functional_scores": { "mobility": 10.0, "disengage": 9.5, "survivability": 5.5 },
-      "notes": "四人快速偵察車，全遊戲最高跑圖機動與脫戰能力。"
+      "functional_scores": { "mobilityEscape": 10.0, "survivability": 5.5, "chaff": 5.5, "medium": 6.5 },
+      "notes": "四人快速偵察車，全遊戲最高跑圖機動與脫戰能力，車載重機槍具 AP4 火力。"
     },
     "supply_frv": {
       "tags": ["vehicle_mobility", "supply_synergy", "disengage_escape"],
-      "functional_scores": { "mobility": 9.5, "disengage": 9.0, "survivability": 5.5 },
-      "notes": "附帶補給機能的快速載具。"
+      "functional_scores": { "mobilityEscape": 9.5, "survivability": 5.5, "chaff": 4.5 },
+      "synergy": { "ammo_sustain_mult": 1.6, "extra_stims": 4, "extra_grenades": 4 },
+      "notes": "附帶隨車補給機能的快速載具。"
+    },
+    "incinerator_frv": {
+      "tags": ["vehicle_mobility", "fire_dot", "disengage_escape"],
+      "functional_scores": { "mobilityEscape": 9.5, "survivability": 5.5, "chaff": 6.0, "waveClear": 6.0 },
+      "notes": "搭載火焰噴射砲塔的高機動偵察車。"
     },
     "patriot_exosuit": {
       "tags": ["exosuit_armor", "push_power", "survivability"],
-      "functional_scores": { "survivability": 8.0, "mobility": 4.5, "disengage": 3.5 },
-      "notes": "重裝機甲正面推點與硬扛火力，但限次且冷卻長。"
+      "functional_scores": { "chaff": 7.5, "medium": 7.5, "antiTank": 8.0, "waveClear": 7.5, "demolition": 6.0, "survivability": 8.0, "mobilityEscape": 3.5 },
+      "notes": "機槍＋反坦飛彈重裝機甲，正面推點與硬扛火力強，但限次且冷卻長。"
     },
     "emancipator_exosuit": {
+      "tags": ["exosuit_armor", "push_power", "survivability", "anti_air"],
+      "functional_scores": { "chaff": 6.5, "medium": 9.0, "antiTank": 8.2, "waveClear": 8.5, "demolition": 8.5, "cc": 5.0, "survivability": 8.0, "mobilityEscape": 3.5 },
+      "notes": "雙聯裝雙機砲機甲，正面壓制、拆大型蟲巢與反中重甲全能神機。"
+    },
+    "lumberer_exosuit": {
+      "tags": ["exosuit_armor", "push_power", "survivability", "fire_dot"],
+      "functional_scores": { "chaff": 7.0, "medium": 8.0, "antiTank": 8.8, "waveClear": 8.0, "demolition": 7.0, "survivability": 8.0, "mobilityEscape": 3.0 },
+      "notes": "重型反甲砲＋火焰噴射機甲。"
+    },
+    "breakthrough_exosuit": {
       "tags": ["exosuit_armor", "push_power", "survivability"],
-      "functional_scores": { "survivability": 8.0, "mobility": 4.5, "disengage": 3.5 },
-      "notes": "雙聯裝雙機砲機甲，正面壓制與拆巢／反中重甲能力極強。"
+      "functional_scores": { "chaff": 7.0, "medium": 7.5, "antiTank": 6.5, "waveClear": 7.0, "survivability": 8.5, "mobilityEscape": 3.5 },
+      "notes": "正面突破特化裝甲機甲。"
+    },
+    "bastion_mk_xvi": {
+      "tags": ["exosuit_armor", "push_power", "survivability"],
+      "functional_scores": { "chaff": 5.5, "medium": 8.5, "antiTank": 9.5, "waveClear": 8.5, "demolition": 8.0, "survivability": 9.0, "mobilityEscape": 2.5 },
+      "notes": "重型主戰坦克載具，極致正面裝甲與 AP8 重砲。"
     },
     "hmg_emplacement": {
-      "tags": ["stationary_defense", "anti_medium_heavy"],
-      "functional_scores": { "mobility": -1.5, "survivability": 4.0 },
-      "notes": "定點雙聯重機槍陣地，正面火力猛但無法移動。"
+      "tags": ["stationary_defense", "anti_medium_heavy", "anti_air"],
+      "functional_scores": { "chaff": 7.0, "medium": 9.2, "antiTank": 6.5, "waveClear": 8.2, "mobilityEscape": -1.5, "survivability": 4.0 },
+      "notes": "定點雙聯 AP4 重機槍陣地，正面火力極猛且善打砲艇／收割機，但無法移動。"
     },
     "anti_tank_emplacement": {
-      "tags": ["stationary_defense", "anti_tank_long_range"],
-      "functional_scores": { "mobility": -1.5, "survivability": 3.5 },
-      "notes": "超遠距反坦克陣地砲，陣地戰反坦天花板。"
+      "tags": ["stationary_defense", "anti_tank_long_range", "anti_air"],
+      "functional_scores": { "medium": 7.0, "antiTank": 10.0, "waveClear": 6.0, "demolition": 8.5, "mobilityEscape": -1.5, "survivability": 3.5 },
+      "notes": "超遠距高彈量反坦克陣地砲，陣地戰反坦與拆工廠／飛船天花板。"
     },
     "grenadier_battlement": {
       "tags": ["stationary_defense", "team_cover"],
-      "functional_scores": { "mobility": -1.0, "survivability": 5.5 },
-      "notes": "附帶防彈掩體的榴彈發射陣地。"
+      "functional_scores": { "chaff": 7.5, "medium": 8.5, "waveClear": 8.8, "demolition": 7.0, "mobilityEscape": -1.0, "survivability": 5.5 },
+      "notes": "附帶防彈掩體的榴彈發射陣地，陣地洗地極強。"
     },
     "gas_mines": {
-      "tags": ["area_denial", "gas_confusion", "disengage_stall"],
-      "functional_scores": { "cc_override": 8.5, "disengage": 7.5 },
+      "tags": ["area_denial", "gas_confusion", "cc_zone"],
+      "functional_scores": { "chaff": 4.0, "waveClear": 7.5, "cc": 8.8, "mobilityEscape": 2.5 },
       "notes": "大面積毒氣地雷封路，撤退斷後與防蟲洞極穩。"
     },
     "anti_personnel_minefield": {
       "tags": ["area_denial", "friendly_fire_risk"],
-      "functional_scores": { "disengage": 5.5, "survivability": -0.5 },
+      "functional_scores": { "chaff": 5.0, "medium": 4.0, "waveClear": 7.2, "mobilityEscape": 1.5, "survivability": -0.5 },
       "notes": "封鎖追兵路線，需留意隊友誤踩。"
     },
     "incendiary_mines": {
       "tags": ["area_denial", "fire_dot"],
-      "functional_scores": { "disengage": 6.0 },
+      "functional_scores": { "chaff": 5.5, "medium": 4.5, "waveClear": 7.8, "mobilityEscape": 1.5 },
       "notes": "大面積燃燒地雷封路清雜。"
     },
     "anti_tank_mines": {
       "tags": ["area_denial", "anti_heavy"],
-      "functional_scores": { "disengage": 5.0 },
+      "functional_scores": { "antiTank": 7.5, "waveClear": 5.5, "mobilityEscape": 1.5 },
       "notes": "僅重型單位觸發，對隊友相對安全，適合拖延衝鋒蟲與巨型者。"
     }
   },
   "throwables": {
     "g_3_smoke": {
       "tags": ["smoke_los_break", "disengage"],
-      "functional_scores": { "disengage": 9.0, "survivability": 3.0 },
+      "functional_scores": { "mobilityEscape": 8.8, "survivability": 3.0 },
       "notes": "隨身煙霧彈，立即切斷機器人／光能者視線撤退或掩護互動。"
     },
     "g_89_smokescreen": {
       "tags": ["smoke_los_break", "disengage"],
-      "functional_scores": { "disengage": 9.0, "survivability": 3.0 },
+      "functional_scores": { "mobilityEscape": 8.8, "survivability": 3.0 },
       "notes": "範圍煙霧幕彈，即時脫戰掩護。"
     },
     "g_4_gas": {
-      "tags": ["gas_confusion", "cc_zone", "disengage_stall", "demo_20"],
-      "functional_scores": { "cc_override": 8.5, "disengage": 8.5 },
-      "notes": "兼具控場、脫戰與拆蟲穴（Demo 20）的全能神雷。"
+      "tags": ["gas_confusion", "cc_zone", "demo_30"],
+      "functional_scores": { "cc": 8.5, "waveClear": 6.0, "mobilityEscape": 3.0 },
+      "notes": "兼具控場、封路與拆蟲穴／製造廠（Demo 30）的全能神雷。"
     },
     "g_23_stun": {
-      "tags": ["ems_lock", "cc_zone", "disengage_stall"],
-      "functional_scores": { "cc_override": 8.5, "disengage": 8.0 },
+      "tags": ["ems_lock", "cc_zone"],
+      "functional_scores": { "cc": 8.5, "mobilityEscape": 3.0 },
       "notes": "瞬爆大範圍暈眩（可定住巨型者／衝鋒蟲），救命與精準爆頭利器。"
     },
     "g_109_urchin": {
       "tags": ["ems_lock", "cc_single_heavy"],
-      "functional_scores": { "cc_override": 7.5, "disengage": 6.5 },
+      "functional_scores": { "cc": 7.8, "mobilityEscape": 2.0 },
       "notes": "黏附式持續脈衝電擊定身重型單位。"
     },
     "g_31_arc": {
       "tags": ["cc_arc", "area_denial"],
-      "functional_scores": { "cc_override": 7.5, "disengage": 6.5 },
+      "functional_scores": { "cc": 7.8, "waveClear": 5.5, "mobilityEscape": 2.0 },
       "notes": "多次彈跳放電控場手榴彈。"
     },
     "g_123_thermite": {
-      "tags": ["anti_tank_dot", "demo_30_fab"],
-      "functional_scores": { "at_override": 8.0, "demo_bonus": 6.0 },
-      "notes": "黏附重甲目標燃燒並爆破（AP7 2000 傷），可一顆單殺衝鋒蟲／巨型者並直燒機器人製造廠。"
+      "tags": ["anti_tank_dot", "pierce_shield_spawner", "demo_30_fab"],
+      "functional_scores": { "antiTank": 8.2, "medium": 5.5 },
+      "notes": "黏附重甲燃燒爆破（AP7 2000 傷），一顆可單殺衝鋒蟲／巨型者，並可穿盾燒爆光能曲速船與機器人製造廠。"
+    },
+    "g_40_k_melta_mine": {
+      "tags": ["anti_tank_burst", "pierce_shield_spawner", "demo_40"],
+      "functional_scores": { "antiTank": 8.2, "waveClear": 6.0 },
+      "notes": "高威 AP7 Demo 40 熱熔地雷，兼具反重甲與穿盾爆破據點能力。"
+    },
+    "g_60_anti_tank_seeker": {
+      "tags": ["anti_tank_seeker", "anti_air"],
+      "functional_scores": { "antiTank": 7.8, "medium": 6.5, "waveClear": 5.5 },
+      "notes": "自動追敵反坦克無人機手榴彈，可打重甲與低空目標。"
+    },
+    "g_50_seeker": {
+      "tags": ["seeker", "anti_air_light"],
+      "functional_scores": { "medium": 6.0, "chaff": 5.0, "waveClear": 5.0 },
+      "notes": "自動鎖定追蹤目標的高爆無人機手榴彈。"
     },
     "g_sh_39_shield": {
       "tags": ["shield_throwable", "survivability"],
-      "functional_scores": { "survivability": 7.5, "disengage": 5.0 },
+      "functional_scores": { "survivability": 7.5 },
       "notes": "投擲式臨時護盾掩體。"
     },
     "tm_1_lure_mine": {
       "tags": ["decoy", "disengage"],
-      "functional_scores": { "disengage": 7.5 },
-      "notes": "吸引敵人注意力的誘餌地雷。"
+      "functional_scores": { "mobilityEscape": 6.5, "waveClear": 5.0, "cc": 4.0 },
+      "notes": "吸引敵人注意力的誘餌爆破地雷。"
     }
   },
   "armor_weights": [
@@ -261,7 +427,7 @@
       "armor_rating": 50,
       "speed": 550,
       "stamina_regen": 125,
-      "deltas": { "mobility": 1.8, "disengage": 1.2, "survivability": -1.8 }
+      "deltas": { "mobilityEscape": 2.2, "survivability": -2.0 }
     },
     {
       "id": "medium",
@@ -269,7 +435,7 @@
       "armor_rating": 100,
       "speed": 500,
       "stamina_regen": 100,
-      "deltas": { "mobility": 0.0, "disengage": 0.0, "survivability": 0.0 }
+      "deltas": { "mobilityEscape": 0.0, "survivability": 0.0 }
     },
     {
       "id": "heavy",
@@ -277,71 +443,72 @@
       "armor_rating": 150,
       "speed": 450,
       "stamina_regen": 50,
-      "deltas": { "mobility": -1.8, "disengage": -1.0, "survivability": 2.4 }
+      "deltas": { "mobilityEscape": -2.0, "survivability": 2.6 }
     }
   ],
   "armor_passives": [
     {
       "id": "none",
       "name_zh": "無特殊加成／其他",
+      "summary": "無額外數值修正",
       "engine_mods": {},
       "deltas": {}
     },
     {
       "id": "siege_ready",
       "name_zh": "圍城準備（Siege-Ready）",
-      "summary": "主武器換彈速度 +30%、所有彈藥武器備彈 +20%",
+      "summary": "主武器換彈時間 -23%、所有彈藥武器備彈 +20%",
       "engine_mods": { "primary_reload_mult": 0.77, "spare_mags_mult": 1.2 },
       "deltas": {}
     },
     {
       "id": "peak_physique",
       "name_zh": "巔峰體魄（Peak Physique）",
-      "summary": "武器人機工效 +30、近戰傷害 +100%",
+      "summary": "武器人機工效 +30、近戰傷害 +100%（顯著改善重型武器操作手感）",
       "engine_mods": { "ergonomics_add": 30 },
-      "deltas": { "mobility": 1.2 }
+      "deltas": { "mobilityEscape": 0.5 }
     },
     {
       "id": "engineering_kit",
       "name_zh": "工程套件（Engineering Kit）",
       "summary": "手榴彈上限 +2、蹲／趴後座力 -30%",
       "engine_mods": { "grenade_cap_add": 2 },
-      "deltas": { "demo": 0.8 }
+      "deltas": { "demolition": 0.8 }
     },
     {
       "id": "med_kit",
       "name_zh": "醫療包（Med-Kit）",
       "summary": "治療針上限 +2、治療無敵持續 +2 秒",
       "engine_mods": { "stim_add": 2 },
-      "deltas": { "survivability": 2.2, "disengage": 0.8 }
+      "deltas": { "survivability": 2.4, "mobilityEscape": 0.5 }
     },
     {
       "id": "fortified",
       "name_zh": "防禦工事（Fortified）",
       "summary": "爆炸傷害抗性 +50%、蹲／趴後座力 -30%",
       "engine_mods": { "explosive_self_risk_reduction": 0.5 },
-      "deltas": { "survivability": 2.0 }
+      "deltas": { "survivability": 2.2 }
     },
     {
       "id": "extra_padding",
       "name_zh": "額外襯墊（Extra Padding）",
       "summary": "護甲值 +50（大幅提升減傷坦度）",
       "engine_mods": {},
-      "deltas": { "survivability": 2.0 }
+      "deltas": { "survivability": 2.2 }
     },
     {
       "id": "democracy_protects",
       "name_zh": "民主庇護（Democracy Protects）",
       "summary": "50% 機率免疫致命傷、胸口不流血",
       "engine_mods": {},
-      "deltas": { "survivability": 2.0 }
+      "deltas": { "survivability": 2.2 }
     },
     {
       "id": "scout",
       "name_zh": "偵察（Scout）",
       "summary": "敵人偵測距離 -30%、地圖標記掃描周遭敵人",
       "engine_mods": {},
-      "deltas": { "disengage": 2.2, "mobility": 0.5 }
+      "deltas": { "mobilityEscape": 2.4 }
     },
     {
       "id": "gunslinger",
@@ -355,28 +522,28 @@
       "name_zh": "伺服輔助（Servo-Assisted）",
       "summary": "投擲距離 +30%、肢體生命值 +50%",
       "engine_mods": {},
-      "deltas": { "survivability": 0.8, "demo": 0.4 }
+      "deltas": { "survivability": 0.8, "demolition": 0.4 }
     },
     {
       "id": "inflammable",
       "name_zh": "阻燃（Inflammable）",
-      "summary": "火焰傷害抗性 +75%（與火噴／雙刃彎刀／凝固汽油高度連動）",
+      "summary": "火焰傷害抗性 +75%（與火噴／雙刃鐮刀／凝固汽油高度連動）",
       "engine_mods": { "fire_self_risk_reduction": 0.75 },
-      "deltas": { "survivability": 1.2 }
+      "deltas": { "survivability": 1.4 }
     },
     {
       "id": "advanced_filtration",
       "name_zh": "進階過濾（Advanced Filtration）",
       "summary": "毒氣傷害抗性 +80%（與毒氣流派高度連動）",
       "engine_mods": { "gas_self_risk_reduction": 0.80 },
-      "deltas": { "survivability": 1.2 }
+      "deltas": { "survivability": 1.4 }
     },
     {
       "id": "electrical_conduit",
       "name_zh": "導電（Electrical Conduit）",
       "summary": "電弧傷害抗性 +95%（與特斯拉電塔／電弧流高度連動）",
       "engine_mods": { "arc_self_risk_reduction": 0.95 },
-      "deltas": { "survivability": 1.0 }
+      "deltas": { "survivability": 1.2 }
     }
   ]
 }

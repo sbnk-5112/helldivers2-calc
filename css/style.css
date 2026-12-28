@@ -720,6 +720,35 @@ input[type="range"] {
   border-color: var(--accent);
 }
 
+.tag-mini.tag-covered {
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.allparts-table tbody tr.row-covered {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.allparts-table tbody tr.section-divider-row {
+  cursor: default;
+  background: #101622;
+}
+
+.allparts-table tbody tr.section-divider-row:hover {
+  background: #101622;
+}
+
+.allparts-table tbody tr.section-divider-row td {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  padding: 8px 12px;
+  border-top: 2px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
 @media (max-width: 820px) {
   .grid-2-controls,
   .grid-2-results {

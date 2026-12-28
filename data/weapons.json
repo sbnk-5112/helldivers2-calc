@@ -944,10 +944,10 @@
                         "mag_capacity":  500,
                         "spare_mags":  0,
                         "spare_rounds":  0,
-                        "mags_per_resupply":  0,
-                        "resupply_rounds":  0,
-                        "resupply_rounds_spm":  0,
-                        "reload_time_s":  4,
+                        "mags_per_resupply":  0.5,
+                        "resupply_rounds":  250,
+                        "resupply_rounds_spm":  500,
+                        "reload_time_s":  0,
                         "assisted_reload_time_s":  null,
                         "ergonomics":  5,
                         "demo":  10,
@@ -960,7 +960,7 @@
                                      ],
                         "charge_time_s":  0,
                         "one_handed":  false,
-                        "stationary_reload":  true,
+                        "stationary_reload":  false,
                         "requires_backpack":  true,
                         "self_damage_risk":  true,
                         "projectile":  {
@@ -986,7 +986,8 @@
                                     "ap":  4,
                                     "label":  "燃燒 DoT (100 DPS, AP4)"
                                 },
-                        "notes":  "持續噴射武器（實測直噴約 500 DPS，有效射程約 20m，附帶 Fire、Fire_Panic、FlamerSlowed）。"
+                        "notes":  "持續噴射武器（實測直噴約 500 DPS，有效射程約 20m，附帶 Fire、Fire_Panic、FlamerSlowed）。",
+                        "backpack_fed":  true
                     },
                     {
                         "id":  "br_14_adjudicator",
@@ -1601,10 +1602,10 @@
                         "mag_capacity":  120,
                         "spare_mags":  0,
                         "spare_rounds":  0,
-                        "mags_per_resupply":  0,
-                        "resupply_rounds":  0,
-                        "resupply_rounds_spm":  0,
-                        "reload_time_s":  4,
+                        "mags_per_resupply":  0.5,
+                        "resupply_rounds":  60,
+                        "resupply_rounds_spm":  120,
+                        "reload_time_s":  0,
                         "assisted_reload_time_s":  null,
                         "ergonomics":  20,
                         "demo":  30,
@@ -1616,7 +1617,7 @@
                         "charge_time_s":  0,
                         "one_handed":  false,
                         "stationary_reload":  false,
-                        "requires_backpack":  false,
+                        "requires_backpack":  true,
                         "self_damage_risk":  true,
                         "projectile":  {
                                            "pellets":  1,
@@ -1640,7 +1641,8 @@
                         "explosion_arc":  null,
                         "shrapnel":  null,
                         "dot":  null,
-                        "notes":  "附帶 AP4 爆炸（150 傷，內圈 2m）。"
+                        "notes":  "附帶 AP4 爆炸（150 傷，內圈 2m）。",
+                        "backpack_fed":  true
                     },
                     {
                         "id":  "gl_52_de_escalator",
@@ -2737,10 +2739,10 @@
                         "mag_capacity":  1000,
                         "spare_mags":  0,
                         "spare_rounds":  0,
-                        "mags_per_resupply":  0,
-                        "resupply_rounds":  0,
-                        "resupply_rounds_spm":  0,
-                        "reload_time_s":  4,
+                        "mags_per_resupply":  0.5,
+                        "resupply_rounds":  500,
+                        "resupply_rounds_spm":  1000,
+                        "reload_time_s":  0,
                         "assisted_reload_time_s":  null,
                         "ergonomics":  4,
                         "demo":  10,
@@ -2752,7 +2754,7 @@
                         "charge_time_s":  0,
                         "one_handed":  false,
                         "stationary_reload":  false,
-                        "requires_backpack":  false,
+                        "requires_backpack":  true,
                         "self_damage_risk":  false,
                         "projectile":  {
                                            "pellets":  1,
@@ -2769,7 +2771,8 @@
                         "explosion_arc":  null,
                         "shrapnel":  null,
                         "dot":  null,
-                        "notes":  ""
+                        "notes":  "",
+                        "backpack_fed":  true
                     },
                     {
                         "id":  "m_105_stalwart",
@@ -2966,7 +2969,7 @@
                         "wiki_title":  "MGX-42 Bullet Storm",
                         "category":  "support",
                         "slot":  "support",
-                        "ammo_model":  "standard",
+                        "ammo_model":  "expendable",
                         "image_url":  "",
                         "fire_rate_rpm":  1300,
                         "mag_capacity":  300,
@@ -2975,7 +2978,7 @@
                         "mags_per_resupply":  0,
                         "resupply_rounds":  0,
                         "resupply_rounds_spm":  0,
-                        "reload_time_s":  4,
+                        "reload_time_s":  0,
                         "assisted_reload_time_s":  null,
                         "ergonomics":  25,
                         "demo":  10,
@@ -3004,7 +3007,7 @@
                         "explosion_arc":  null,
                         "shrapnel":  null,
                         "dot":  null,
-                        "notes":  ""
+                        "notes":  "拋棄式機槍（單把 300 發、不可換彈、不可由補給包補彈，依冷卻重新呼叫）。"
                     },
                     {
                         "id":  "mls_4x_commando",

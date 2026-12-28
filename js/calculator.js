@@ -367,8 +367,10 @@
           : (!canDamageAnything ? 'ricochet' : 'non_fatal_cap'));
     }
 
-    // Timing & Ammo / Resupply Efficiency
+    // Timing & Ammo / Resupply Efficiency (supports optional armor modifiers reloadMult & spareMagsMult)
     const spm = Boolean(options.superiorPacking);
+    const reloadMult = (typeof options.reloadMult === 'number' && options.reloadMult > 0) ? options.reloadMult : 1.0;
+    const spareMagsMult = (typeof options.spareMagsMult === 'number' && options.spareMagsMult > 0) ? options.spareMagsMult : 1.0;
     let resupplyRounds = 0;
     let fullLoadoutRounds = 0;
 
@@ -388,9 +390,14 @@
           : weapon.mags_per_resupply;
         resupplyRounds = Math.round(resupplyMags * weapon.mag_capacity);
       }
-      const spareRds = typeof weapon.spare_rounds === 'number'
+      const baseSpareRds = typeof weapon.spare_rounds === 'number'
         ? weapon.spare_rounds
         : Math.round(weapon.spare_mags * weapon.mag_capacity);
+      const spareRds = Math.round(baseSpareRds * spareMagsMult);
+      if (spareMagsMult > 1 && weapon.slot !== 'support') {
+        // Siege-Ready expands total reserve; resupply still refills up to new spare capacity proportionally
+        resupplyRounds = Math.round(resupplyRounds * Math.min(spareMagsMult, 1.25));
+      }
       fullLoadoutRounds = weapon.mag_capacity + spareRds;
     }
 
@@ -418,13 +425,13 @@
         ttkNoReload = (shotsToKill - 1) * shotInterval + firstCharge;
       }
 
-      if (ammoModel === 'infinite' || ammoModel === 'expendable') {
+      if (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed || weapon.reload_time_s === 0) {
         reloadsNeeded = 0;
       } else {
         reloadsNeeded = Math.floor((shotsToKill - 1) / weapon.mag_capacity);
       }
       const usedTeamReload = Boolean(options.teamReload && weapon.assisted_reload_time_s);
-      const effectiveReloadS = usedTeamReload ? weapon.assisted_reload_time_s : weapon.reload_time_s;
+      const effectiveReloadS = Number(((usedTeamReload ? weapon.assisted_reload_time_s : weapon.reload_time_s) * reloadMult).toFixed(3));
       ttkWithReload = ttkNoReload + reloadsNeeded * effectiveReloadS;
 
       if (ammoModel === 'infinite') {
@@ -446,7 +453,7 @@
     }
 
     const usedTeamReloadFinal = Boolean(options.teamReload && weapon.assisted_reload_time_s);
-    const effectiveReloadFinal = usedTeamReloadFinal ? weapon.assisted_reload_time_s : weapon.reload_time_s;
+    const effectiveReloadFinal = Number(((usedTeamReloadFinal ? weapon.assisted_reload_time_s : weapon.reload_time_s) * reloadMult).toFixed(3));
 
     return {
       shot,
@@ -642,8 +649,10 @@
 
     // Combined timing & efficiency (seamless magazine/reload across Stage A + B)
     const spm = Boolean(options.superiorPacking);
+    const reloadMult = (typeof options.reloadMult === 'number' && options.reloadMult > 0) ? options.reloadMult : 1.0;
+    const spareMagsMult = (typeof options.spareMagsMult === 'number' && options.spareMagsMult > 0) ? options.spareMagsMult : 1.0;
     const usedTeamReload = Boolean(options.teamReload && weapon.assisted_reload_time_s);
-    const effectiveReloadS = usedTeamReload ? weapon.assisted_reload_time_s : weapon.reload_time_s;
+    const effectiveReloadS = Number(((usedTeamReload ? weapon.assisted_reload_time_s : weapon.reload_time_s) * reloadMult).toFixed(3));
 
     let resupplyRounds = 0;
     let fullLoadoutRounds = 0;
@@ -657,9 +666,13 @@
       resupplyRounds = typeof weapon.resupply_rounds === 'number'
         ? (spm ? weapon.resupply_rounds_spm : weapon.resupply_rounds)
         : Math.round(((spm && weapon.slot === 'support') ? weapon.spare_mags : weapon.mags_per_resupply) * weapon.mag_capacity);
-      const spareRds = typeof weapon.spare_rounds === 'number'
+      const baseSpareRds = typeof weapon.spare_rounds === 'number'
         ? weapon.spare_rounds
         : Math.round(weapon.spare_mags * weapon.mag_capacity);
+      const spareRds = Math.round(baseSpareRds * spareMagsMult);
+      if (spareMagsMult > 1 && weapon.slot !== 'support') {
+        resupplyRounds = Math.round(resupplyRounds * Math.min(spareMagsMult, 1.25));
+      }
       fullLoadoutRounds = weapon.mag_capacity + spareRds;
     }
 
@@ -694,7 +707,7 @@
         ttkNoReload = (totalShots - 1) * shotInterval + firstCharge;
       }
 
-      reloadsNeeded = (ammoModel === 'infinite' || ammoModel === 'expendable')
+      reloadsNeeded = (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed || weapon.reload_time_s === 0)
         ? 0
         : Math.floor((totalShots - 1) / weapon.mag_capacity);
       ttkWithReload = ttkNoReload + reloadsNeeded * effectiveReloadS;

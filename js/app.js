@@ -74,6 +74,41 @@
     return { innerPart, label: cfg.label };
   }
 
+  // Returns true if enemy's 'main' part is an abstract main health pool (for explosions/DoT/transfer) rather than a directly shootable hitbox
+  function isAbstractMainPool(enemy, part) {
+    if (!enemy || !part || part.id !== 'main') return false;
+    if (/Main[_ ]Health/i.test(part.front_image_url || '')) return true;
+    return enemy.parts.some(p =>
+      p.id !== 'main' && /^(torso|chest|chest_armor|torso_armor|body|chassis|carapace|hull|fuselage)/i.test(p.id)
+    );
+  }
+
+  // Returns Map<innerPartId, string[]> of parts physically covered by outer armor/helmet
+  function getCoveredInnerMap(enemy) {
+    const map = new Map();
+    if (!enemy) return map;
+    const enemyMap = (ARMOR_CHAINS && ARMOR_CHAINS.chains) ? ARMOR_CHAINS.chains[enemy.id] : null;
+    if (enemyMap) {
+      Object.keys(enemyMap).forEach(outerId => {
+        if (outerId === 'shield') return; // Energy shields cover the whole unit, not just one inner part
+        const innerId = enemyMap[outerId].next_part_id;
+        if (enemy.id === 'vox_engine' && innerId === 'vents_6') return; // Rear/undercarriage vents are directly exposed
+        const outerPart = enemy.parts.find(p => p.id === outerId);
+        const innerPart = enemy.parts.find(p => p.id === innerId);
+        if (!outerPart || !innerPart || innerPart.is_main_pool) return;
+        if (!map.has(innerId)) map.set(innerId, []);
+        map.get(innerId).push(outerPart.name_zh);
+      });
+    }
+    enemy.parts.forEach(p => {
+      if (p.is_main_pool || map.has(p.id)) return;
+      if (/broken|inner flesh|leg flesh|innards|exposed leg|internals/i.test(p.name_en || '')) {
+        map.set(p.id, ['外層護甲']);
+      }
+    });
+    return map;
+  }
+
   function getWeaponById(id) {
     return WEAPONS_DATA.weapons.find(w => w.id === id) || WEAPONS_DATA.weapons[0];
   }
@@ -270,10 +305,16 @@
     const sel = document.getElementById(selectId);
     const enemy = getEnemyById(enemyId);
     if (!enemy) return '';
-    sel.innerHTML = enemy.parts.map(p => {
+    const coveredMap = getCoveredInnerMap(enemy);
+
+    const buildOpt = p => {
       const hasChain = Boolean(getArmorChain(enemy, p));
+      const coveredBy = coveredMap.get(p.id);
+      const abstractMain = isAbstractMainPool(enemy, p);
       const tags = [];
       if (hasChain) tags.push('[可破甲連打]');
+      if (coveredBy) tags.push(`[需先破${coveredBy.join('／')}]`);
+      if (abstractMain) tags.push('[總血池／爆炸與DoT用]');
       if (p.fatal && p.fatal_count > 1) tags.push(`[需全破 ${p.fatal_count} 個]`);
       if (p.demo_only) tags.push('[純爆破目標]');
       const tag = tags.length ? ' ' + tags.join(' ') : '';
@@ -281,9 +322,23 @@
       const hpText = p.demo_only
         ? '純破壞力目標'
         : (hasConstExtra ? `有效 ${p.hp + p.bleed_hp} HP (${p.hp}+${p.bleed_hp})` : `${p.hp} HP`);
-      return `<option value="${p.id}">${p.name_zh}（AV${p.av}｜${hpText}｜耐久 ${Math.round(p.durability * 100)}%）${tag}</option>`;
-    }).join('');
-    const nextPartId = enemy.parts.some(p => p.id === currentPartId) ? currentPartId : enemy.parts[0].id;
+      const dispName = abstractMain ? '本體總血池' : p.name_zh;
+      return `<option value="${p.id}">${dispName}（AV${p.av}｜${hpText}｜耐久 ${Math.round(p.durability * 100)}%）${tag}</option>`;
+    };
+
+    const exposedParts = enemy.parts.filter(p => !coveredMap.has(p.id) && !isAbstractMainPool(enemy, p));
+    const coveredParts = enemy.parts.filter(p => coveredMap.has(p.id) || isAbstractMainPool(enemy, p));
+
+    if (coveredParts.length > 0) {
+      sel.innerHTML =
+        `<optgroup label="可直接命中部位">${exposedParts.map(buildOpt).join('')}</optgroup>` +
+        `<optgroup label="內層部位／抽象總血池（非直接射擊）">${coveredParts.map(buildOpt).join('')}</optgroup>`;
+    } else {
+      sel.innerHTML = enemy.parts.map(buildOpt).join('');
+    }
+
+    const defaultPart = exposedParts[0] || enemy.parts[0];
+    const nextPartId = enemy.parts.some(p => p.id === currentPartId) ? currentPartId : defaultPart.id;
     sel.value = nextPartId;
     return nextPartId;
   }
@@ -417,6 +472,9 @@
       const capSec = isCont ? `${(weapon.mag_capacity / 10).toFixed(1)} 秒/散熱片` : `${weapon.mag_capacity} 發/散熱片`;
       const supPieces = weapon.mag_capacity > 0 ? Math.round(supRds / weapon.mag_capacity) : 0;
       ammoLine = `<strong>彈藥：</strong>散熱匣（${capSec}・控溫無限｜備用 ${weapon.spare_mags} 片｜單補給回 ${supPieces} 片｜過熱換片 ${weapon.reload_time_s}s）`;
+    } else if (weapon.backpack_fed) {
+      const unit = isCont ? '格燃料' : '發';
+      ammoLine = `<strong>彈藥：</strong>背包直供 ${weapon.mag_capacity} ${unit}（免手動換彈）｜單補給包回 <strong>${supRds}</strong> ${unit}${spm ? '（優良打包法補滿）' : `（優良打包法可補滿 ${weapon.resupply_rounds_spm} ${unit}）`}`;
     } else {
       const unit = isCont ? '格燃料' : '發';
       const reloadText = (weapon.assisted_reload_time_s && state.m1.teamReload)
@@ -691,9 +749,13 @@
       ctxEl.textContent = `${weapon.name_zh} vs ${enemy.variant_zh} @ ${opts.distance}m`;
     }
 
+    const coveredMap = getCoveredInnerMap(enemy);
     const rows = enemy.parts.map((p, origIdx) => {
       const chain = getArmorChain(enemy, p);
       const useChain = Boolean(chain && state.m1.twoStage);
+      const coveredBy = coveredMap.get(p.id) || null;
+      const abstractMain = isAbstractMainPool(enemy, p);
+      const isSecondaryRef = Boolean(coveredBy || abstractMain);
       const res = useChain
         ? HD2Calc.simulateTwoStageEngagement(weapon, enemy, p, chain.innerPart, opts)
         : HD2Calc.simulateEngagement(weapon, enemy, p, opts);
@@ -701,33 +763,40 @@
       const viable = res.shotsToKill !== null;
       const btkMetric = viable ? (res.isContinuous ? res.continuousSeconds : res.shotsToKill) : Infinity;
       const ttkMetric = (viable && res.ttkWithReload !== null) ? res.ttkWithReload : Infinity;
-      return { part: p, origIdx, chain, useChain, res, effHp, viable, btkMetric, ttkMetric };
+      return { part: p, origIdx, chain, useChain, coveredBy, abstractMain, isSecondaryRef, res, effHp, viable, btkMetric, ttkMetric };
     });
 
-    const viableRows = rows.filter(r => r.viable);
-    const minBtk = viableRows.length ? Math.min(...viableRows.map(r => r.btkMetric)) : null;
-    const minTtk = viableRows.length ? Math.min(...viableRows.map(r => r.ttkMetric)) : null;
-    const finiteRes = viableRows.filter(r => r.res.killsPerResupply !== null && Number.isFinite(r.res.killsPerResupply));
+    // Only directly attackable (exposed) parts compete for "Optimal Weakspot" and green best highlights!
+    const exposedViable = rows.filter(r => !r.isSecondaryRef && r.viable);
+    const minBtk = exposedViable.length ? Math.min(...exposedViable.map(r => r.btkMetric)) : null;
+    const minTtk = exposedViable.length ? Math.min(...exposedViable.map(r => r.ttkMetric)) : null;
+    const finiteRes = exposedViable.filter(r => r.res.killsPerResupply !== null && Number.isFinite(r.res.killsPerResupply));
     const maxResupply = finiteRes.length ? Math.max(...finiteRes.map(r => r.res.killsPerResupply)) : null;
 
-    let displayRows = state.m1.allPartsHideUnviable ? rows.filter(r => r.viable) : rows.slice();
-    if (state.m1.allPartsSort === 'btk') {
-      displayRows.sort((a, b) => (a.btkMetric - b.btkMetric) || (a.ttkMetric - b.ttkMetric) || (a.origIdx - b.origIdx));
-    } else if (state.m1.allPartsSort === 'ttk') {
-      displayRows.sort((a, b) => (a.ttkMetric - b.ttkMetric) || (a.btkMetric - b.btkMetric) || (a.origIdx - b.origIdx));
-    }
+    const sortRows = arr => {
+      const out = state.m1.allPartsHideUnviable ? arr.filter(r => r.viable) : arr.slice();
+      if (state.m1.allPartsSort === 'btk') {
+        out.sort((a, b) => (a.btkMetric - b.btkMetric) || (a.ttkMetric - b.ttkMetric) || (a.origIdx - b.origIdx));
+      } else if (state.m1.allPartsSort === 'ttk') {
+        out.sort((a, b) => (a.ttkMetric - b.ttkMetric) || (a.btkMetric - b.btkMetric) || (a.origIdx - b.origIdx));
+      }
+      return out;
+    };
 
-    if (displayRows.length === 0) {
+    const exposedDisplay = sortRows(rows.filter(r => !r.isSecondaryRef));
+    const coveredDisplay = sortRows(rows.filter(r => r.isSecondaryRef));
+
+    if (exposedDisplay.length === 0 && coveredDisplay.length === 0) {
       tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--muted);">目前武器與距離對所有部位皆無法擊殺（請取消勾選「隱藏無法擊殺」或拉近距離）。</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = displayRows.map(r => {
+    const renderRow = (r, isCovered) => {
       const p = r.part;
       const isSelected = p.id === state.m1.partId;
-      const isBestBtk = r.viable && minBtk !== null && Math.abs(r.btkMetric - minBtk) < 1e-6;
-      const isBestTtk = r.viable && minTtk !== null && Math.abs(r.ttkMetric - minTtk) < 1e-6;
-      const isBestRes = r.viable && maxResupply !== null && r.res.killsPerResupply !== null && Number.isFinite(r.res.killsPerResupply) && Math.abs(r.res.killsPerResupply - maxResupply) < 1e-6;
+      const isBestBtk = !isCovered && r.viable && minBtk !== null && Math.abs(r.btkMetric - minBtk) < 1e-6;
+      const isBestTtk = !isCovered && r.viable && minTtk !== null && Math.abs(r.ttkMetric - minTtk) < 1e-6;
+      const isBestRes = !isCovered && r.viable && maxResupply !== null && r.res.killsPerResupply !== null && Number.isFinite(r.res.killsPerResupply) && Math.abs(r.res.killsPerResupply - maxResupply) < 1e-6;
 
       const tags = [];
       if (isSelected) tags.push('<span class="tag-mini tag-active">檢視中</span>');
@@ -735,6 +804,8 @@
       else if (isBestBtk) tags.push('<span class="tag-mini tag-optimal">最省彈</span>');
       else if (isBestTtk) tags.push('<span class="tag-mini tag-optimal">最快殺</span>');
       if (r.useChain) tags.push(`<span class="tag-mini tag-chain">破甲→${r.chain.innerPart.name_zh}</span>`);
+      if (r.coveredBy) tags.push(`<span class="tag-mini tag-covered">需先擊破：${r.coveredBy.join('／')}</span>`);
+      if (r.abstractMain) tags.push('<span class="tag-mini tag-covered">本體總血池（爆炸／DoT 基準，非直接射擊）</span>');
       if (p.fatal && p.fatal_count > 1) tags.push(`<span class="tag-mini">需全破 ${p.fatal_count} 個</span>`);
       if (p.demo_only) tags.push('<span class="tag-mini">純爆破目標</span>');
 
@@ -785,7 +856,7 @@
         killTag = `<span class="cell-bad">${failMap[r.res.killReason] || '無法擊殺'}</span>`;
       }
 
-      const rowCls = [isSelected ? 'row-active' : '', !r.viable ? 'row-unviable' : ''].filter(Boolean).join(' ');
+      const rowCls = [isSelected ? 'row-active' : '', isCovered ? 'row-covered' : '', !r.viable ? 'row-unviable' : ''].filter(Boolean).join(' ');
       const hasConst = !p.is_main_pool && p.bleed_hp > 0 && p.bleed_rate === 0;
       const hpStr = p.demo_only
         ? '純爆破'
@@ -793,10 +864,11 @@
           ? `${p.hp}×${p.fatal_count} HP`
           : (hasConst ? `${r.effHp} HP (${p.hp}+${p.bleed_hp})` : `${p.hp} HP`));
 
+      const dispTitle = r.abstractMain ? '本體總血池' : p.name_zh;
       return `
-        <tr class="${rowCls}" data-part-id="${p.id}" title="點擊切換至「${p.name_zh}」查看紅標圖與算式">
+        <tr class="${rowCls}" data-part-id="${p.id}" title="點擊切換至「${dispTitle}」查看紅標圖與算式">
           <td>
-            <strong>${p.name_zh}</strong>
+            <strong>${dispTitle}</strong>
             ${tags.length ? `<div class="part-meta-tags">${tags.join('')}</div>` : ''}
           </td>
           <td>AV${p.av}｜${hpStr}｜${Math.round(p.durability * 100)}%</td>
@@ -807,7 +879,25 @@
           <td>${killTag}</td>
         </tr>
       `;
-    }).join('');
+    };
+
+    const htmlParts = [];
+    if (exposedDisplay.length > 0) {
+      htmlParts.push(exposedDisplay.map(r => renderRow(r, false)).join(''));
+    } else {
+      htmlParts.push(`<tr><td colspan="7" style="text-align:center; color:var(--muted);">可直接命中之部位均無法擊殺。</td></tr>`);
+    }
+
+    if (coveredDisplay.length > 0) {
+      htmlParts.push(`
+        <tr class="section-divider-row">
+          <td colspan="7">🔒 需先破甲才露出之內層部位 ／ 抽象本體總血池（僅供破甲後補槍或爆炸／DoT 結算參考，不參與上方最優弱點排名）</td>
+        </tr>
+      `);
+      htmlParts.push(coveredDisplay.map(r => renderRow(r, true)).join(''));
+    }
+
+    tbody.innerHTML = htmlParts.join('');
 
     tbody.querySelectorAll('tr[data-part-id]').forEach(tr => {
       tr.addEventListener('click', () => {

@@ -4,6 +4,7 @@ $throwablesJson = if (Test-Path "D:\antigravity\helldiver 2\data\throwables.json
 $stratagemsJson = if (Test-Path "D:\antigravity\helldiver 2\data\stratagems.json") { Get-Content -Raw -Encoding UTF8 "D:\antigravity\helldiver 2\data\stratagems.json" } else { "null" }
 $stratagemTagsJson = if (Test-Path "D:\antigravity\helldiver 2\data\stratagem_tags.json") { Get-Content -Raw -Encoding UTF8 "D:\antigravity\helldiver 2\data\stratagem_tags.json" } else { "null" }
 $armorChainsJson = if (Test-Path "D:\antigravity\helldiver 2\data\armor_chains.json") { Get-Content -Raw -Encoding UTF8 "D:\antigravity\helldiver 2\data\armor_chains.json" } else { "null" }
+$ratingOverridesJson = if (Test-Path "D:\antigravity\helldiver 2\data\rating_overrides.json") { Get-Content -Raw -Encoding UTF8 "D:\antigravity\helldiver 2\data\rating_overrides.json" } else { "null" }
 
 $bundle = @"
 // Auto-generated from data/*.json for offline file:// support.
@@ -14,7 +15,8 @@ window.HD2_DATA = {
   throwablesData: $throwablesJson,
   stratagemsData: $stratagemsJson,
   stratagemTags: $stratagemTagsJson,
-  armorChains: $armorChainsJson
+  armorChains: $armorChainsJson,
+  ratingOverrides: $ratingOverridesJson
 };
 "@
 

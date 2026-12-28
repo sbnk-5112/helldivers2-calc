@@ -1,0 +1,24 @@
+{
+  "_meta": {
+    "description": "人工維護之八維評分微調覆寫檔（爬蟲腳本禁止覆蓋）。若實戰體感與純公式算分略有出入，可在此以裝備 ID 指定覆寫或加減修正值。",
+    "schema_version": "1.0",
+    "updated_at": "2026-12-28",
+    "usage": "weapons / throwables / stratagems 下以裝備 id 為鍵，可用 set（直接覆寫 0~10）或 add（加減偏移）指定任一維度：chaff, medium, antiTank, waveClear, demolition, cc, mobilityEscape, survivability。"
+  },
+  "weapons": {
+    "gp_20_ultimatum": {
+      "add": { "waveClear": 1.2 },
+      "reason": "隨身副武即可擊發 Demo 50 核彈頭（穿盾直拆曲速船與近距瞬間爆破重甲）。"
+    },
+    "arc_3_arc_thrower": {
+      "set": { "cc": 8.8 },
+      "reason": "無限彈藥連鎖電弧硬直可連續定身衝鋒蟲與巨型殲滅者。"
+    },
+    "arc_12_blitzer": {
+      "set": { "cc": 8.0 },
+      "reason": "無限彈藥扇形電弧擊退與硬直，近身防壓制極穩。"
+    }
+  },
+  "throwables": {},
+  "stratagems": {}
+}

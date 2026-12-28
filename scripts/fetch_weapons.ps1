@@ -45,9 +45,10 @@ if (Test-Path $zhPath) {
 }
 
 $oneHandedPatterns = '^(SMG-37|SMG-72|MP-98|STA-11|CB-9|P-|GP-|LAS-7|LAS-58|PLAS-15|SG-22\s)'
-$stationaryReloadPatterns = '^(MG-43|MG-206|AC-8|GR-8|FAF-14|RL-77|STA-X3|B/FLAM-80)'
-$backpackPatterns = '^(AC-8|GR-8|FAF-14|RL-77|STA-X3|B/FLAM-80)'
-$expendablePatterns = '^(EAT-|MLS-4X)'
+$stationaryReloadPatterns = '^(MG-43|MG-206|AC-8|GR-8|FAF-14|RL-77|STA-X3)'
+$backpackPatterns = '^(AC-8|GR-8|FAF-14|RL-77|STA-X3|B/FLAM-80|M-1000|GL-28)'
+$backpackFedPatterns = '^(B/FLAM-80|M-1000|GL-28)'
+$expendablePatterns = '^(EAT-|MLS-4X|MGX-42)'
 $infinitePatterns = '^(ARC-3|ARC-12|LAS-99|LAS-44)'
 
 function Convert-TitleCase([string]$s) {
@@ -349,6 +350,13 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
             $spareRounds = 0
             $resupplyRoundsBase = 0
             $resupplyRoundsSpm = 0
+        } elseif ($key.ToUpper() -match $backpackFedPatterns) {
+            # Backpack-fed continuous-supply weapons (e.g. B/FLAM-80, M-1000, GL-28): no spare mags, backpack tank refills directly from supply boxes (50% base / 100% SPM)
+            $spareMags = 0
+            $spareRounds = 0
+            $rawSup = if ($w.roundsupply -and [int]$w.roundsupply -gt 0) { [int]$w.roundsupply } elseif ($w.supply -and [int]$w.supply -gt 0) { [int]$w.supply } else { [int][Math]::Ceiling($cap / 2.0) }
+            $resupplyRoundsBase = [Math]::Min($rawSup, $cap)
+            $resupplyRoundsSpm = $cap
         } elseif ($w.roundtype -eq 'rounds') {
             $spareRounds = if ($w.rounds) { [int]$w.rounds } else { 0 }
             $spareMags = if ($cap -gt 0) { [Math]::Round($spareRounds / $cap, 2) } else { 0 }
@@ -391,7 +399,8 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
 
         $magsPerResupplyBase = if ($cap -gt 0 -and $ammoModel -ne 'infinite') { [Math]::Round($resupplyRoundsBase / $cap, 2) } else { 0 }
 
-        $reloadS = if ($ammoModel -in @('infinite', 'expendable')) { 0.0 }
+        $isBackpackFed = ($key.ToUpper() -match $backpackFedPatterns)
+        $reloadS = if ($ammoModel -in @('infinite', 'expendable') -or $isBackpackFed) { 0.0 }
                    elseif ($catInfo.slot -eq 'support') { 4.0 }
                    elseif ($catInfo.slot -eq 'secondary') { 2.0 }
                    else { 2.8 }
@@ -535,6 +544,7 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
             resupply_rounds_spm = $resupplyRoundsSpm
             reload_time_s = $reloadS
             assisted_reload_time_s = $assistedReloadS
+            backpack_fed = $isBackpackFed
             ergonomics = $ergonomics
             demo = $demoVal
             stun = $stunVal
