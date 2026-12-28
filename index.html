@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Helldivers 2 傷害與彈藥效率計算機</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">SUPER EARTH</span>
+        <div>
+          <h1>Helldivers 2 傷害與彈藥效率計算機</h1>
+          <p class="subtitle">
+            全陣營完整資料庫（Patch <span id="meta-version">--</span>｜<span id="meta-counts">--</span>）
+          </p>
+        </div>
+      </div>
+      <nav class="mode-tabs" role="tablist">
+        <button class="tab-btn active" data-mode="mode1" role="tab" aria-selected="true">
+          模式 1：單武器深度剖析
+        </button>
+        <button class="tab-btn" data-mode="mode2" role="tab" aria-selected="false">
+          模式 2：多武器對比（2~4 把）
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== MODE 1 ==================== -->
+    <section id="mode1-panel" class="mode-panel active">
+      <div class="grid-2-controls">
+        <!-- Weapon Selector Card -->
+        <div class="card">
+          <h2 class="card-title">1. 選擇武器</h2>
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="m1-weapon-cat">武器種類</label>
+              <select id="m1-weapon-cat"></select>
+            </div>
+            <div class="form-row">
+              <label for="m1-weapon-search">關鍵字搜尋</label>
+              <input type="search" id="m1-weapon-search" placeholder="例如 AR-23、機砲、噴發者..." />
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="m1-weapon">武器型號</label>
+            <select id="m1-weapon"></select>
+          </div>
+          <div id="m1-weapon-visual" class="visual-preview-weapon"></div>
+          <div id="m1-weapon-brief" class="brief-box"></div>
+        </div>
+
+        <!-- Enemy & Part Selector Card -->
+        <div class="card">
+          <h2 class="card-title">2. 選擇敵人與部位</h2>
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="m1-faction">陣營</label>
+              <select id="m1-faction"></select>
+            </div>
+            <div class="form-row">
+              <label for="m1-enemy-search">關鍵字搜尋</label>
+              <input type="search" id="m1-enemy-search" placeholder="例如 衝鋒蟲、破壞者、收割機..." />
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="m1-enemy">敵人（種族／變種）</label>
+            <select id="m1-enemy"></select>
+          </div>
+          <div class="form-row">
+            <label for="m1-part">命中部位</label>
+            <select id="m1-part"></select>
+          </div>
+          <div id="m1-twostage-box" class="twostage-banner hidden">
+            <label class="checkbox-label">
+              <input type="checkbox" id="m1-twostage" checked />
+              <span id="m1-twostage-label">破甲後自動接續打內層部位</span>
+            </label>
+            <div id="m1-twostage-desc" class="twostage-desc"></div>
+          </div>
+          <div id="m1-enemy-visual" class="visual-preview-anatomy"></div>
+          <div id="m1-part-brief" class="brief-box"></div>
+        </div>
+      </div>
+
+      <!-- Engagement Modifiers -->
+      <div class="card modifiers-card">
+        <h2 class="card-title">3. 實戰參數微調</h2>
+        <div class="modifiers-grid">
+          <div class="mod-item">
+            <label for="m1-distance">接戰距離：<strong id="m1-distance-val">25 m</strong></label>
+            <input type="range" id="m1-distance" min="0" max="200" step="5" value="25" />
+            <div class="range-marks"><span>0m</span><span>50m</span><span>100m</span><span>150m</span><span>200m</span></div>
+            <div id="m1-maxrange-hint" class="range-hint hidden"></div>
+          </div>
+
+          <div class="mod-item hidden" id="m1-pellets-wrap">
+            <label for="m1-pellets">散彈命中彈丸數：<strong id="m1-pellets-val">11 / 11</strong></label>
+            <input type="range" id="m1-pellets" min="1" max="11" step="1" value="11" />
+          </div>
+
+          <div class="mod-item hidden" id="m1-shrapnel-wrap">
+            <label for="m1-shrapnel">破片預計命中數：<strong id="m1-shrapnel-val">4 / 30</strong></label>
+            <input type="range" id="m1-shrapnel" min="0" max="30" step="1" value="4" />
+            <div class="range-marks"><span>0 (保守)</span><span>預設估算</span><span>滿吃</span></div>
+          </div>
+
+          <div class="mod-item hidden" id="m1-exparc-wrap">
+            <label for="m1-exparc">爆炸電弧預計命中次數：<strong id="m1-exparc-val">2 / 6</strong></label>
+            <input type="range" id="m1-exparc" min="0" max="6" step="1" value="2" />
+            <div class="range-marks"><span>0</span><span>預設</span><span>滿跳</span></div>
+          </div>
+
+          <div class="mod-item checkboxes">
+            <label class="checkbox-label hidden" id="m1-exp-wrap">
+              <input type="checkbox" id="m1-include-exp" checked />
+              計入爆炸／爆炸電弧傷害
+            </label>
+            <label class="checkbox-label hidden" id="m1-dot-wrap">
+              <input type="checkbox" id="m1-include-dot" checked />
+              計入持續狀態 DoT（燃燒／毒氣）
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="m1-spm" />
+              已升級「優良打包法」（支援武器補給包補滿）
+            </label>
+            <label class="checkbox-label hidden" id="m1-teamreload-wrap">
+              <input type="checkbox" id="m1-teamreload" />
+              隊友協助裝填（Team Reload）
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Key Metrics Summary -->
+      <div class="kpi-grid" id="m1-kpis"></div>
+
+      <!-- Detailed Breakdown + Distance Table -->
+      <div class="grid-2-results">
+        <div class="card">
+          <h2 class="card-title">詳細計算步驟拆解</h2>
+          <div id="m1-steps" class="steps-container"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">不同距離傷害與效率對照</h2>
+          <p class="hint">依武器初速、彈丸質量與阻力系數計算空氣阻力衰減（爆炸與破片不隨射程衰減）。</p>
+          <div class="table-wrap">
+            <table class="data-table" id="m1-dist-table">
+              <thead>
+                <tr>
+                  <th>距離</th>
+                  <th>殘餘速度</th>
+                  <th>單發部位傷</th>
+                  <th>擊殺發數</th>
+                  <th>TTK (含換彈)</th>
+                  <th>單補給包擊殺</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODE 2 ==================== -->
+    <section id="mode2-panel" class="mode-panel">
+      <div class="card">
+        <h2 class="card-title">1. 選擇目標敵人與共同條件</h2>
+        <div class="mode2-target-grid">
+          <div class="form-row">
+            <label for="m2-faction">陣營</label>
+            <select id="m2-faction"></select>
+          </div>
+          <div class="form-row">
+            <label for="m2-enemy-search">搜尋敵人</label>
+            <input type="search" id="m2-enemy-search" placeholder="關鍵字篩選..." />
+          </div>
+          <div class="form-row">
+            <label for="m2-enemy">敵人</label>
+            <select id="m2-enemy"></select>
+          </div>
+          <div class="form-row">
+            <label for="m2-part">部位</label>
+            <select id="m2-part"></select>
+          </div>
+          <div class="form-row">
+            <label for="m2-distance">接戰距離：<strong id="m2-distance-val">25 m</strong></label>
+            <input type="range" id="m2-distance" min="0" max="200" step="5" value="25" />
+          </div>
+        </div>
+        <div id="m2-target-visual" class="visual-preview-anatomy compact"></div>
+        <div class="mode2-extra-row">
+          <div id="m2-part-brief" class="brief-inline"></div>
+          <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
+            <label class="checkbox-label hidden" id="m2-twostage-wrap">
+              <input type="checkbox" id="m2-twostage" checked />
+              <span id="m2-twostage-label">兩階段破甲連打</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="m2-spm" />
+              已升級「優良打包法」
+            </label>
+            <label class="checkbox-label hidden" id="m2-teamreload-wrap">
+              <input type="checkbox" id="m2-teamreload" />
+              隊友協助裝填（Team Reload）
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-flex">
+          <h2 class="card-title">2. 選擇要比較的武器（2 ～ 4 把）</h2>
+          <button id="m2-add-weapon" class="btn-secondary">+ 新增比較欄位</button>
+        </div>
+        <div id="m2-weapon-slots" class="weapon-slots-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">3. 多武器實戰數值橫向對比</h2>
+        <p class="hint">綠色高亮代表該項指標為目前比較組中的最佳表現；散彈槍預設滿彈丸命中、破片武器採預設期望命中片數。</p>
+        <div class="table-wrap">
+          <table class="data-table compare-table" id="m2-compare-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Helldivers 2 數值研究系統｜資料與圖片自動同步自 <a href="https://helldivers.wiki.gg/" target="_blank" rel="noopener">helldivers.wiki.gg</a>｜執行 <code>scripts/fetch_weapons.ps1</code> 與 <code>scripts/fetch_enemies.ps1</code> 即可一鍵更新至最新遊戲版本</p>
+  </footer>
+
+  <script src="data/bundle.js"></script>
+  <script src="js/calculator.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

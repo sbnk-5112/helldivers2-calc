@@ -1,0 +1,120 @@
+{
+  "_meta": {
+    "description": "人工維護之兩階段破甲解鎖對照表（外甲／護盾部位破壞後露出之內層弱點部位）。爬蟲腳本禁止覆蓋本檔案。",
+    "schema_version": "1.0",
+    "updated_at": "2026-12-28"
+  },
+  "chains": {
+    "charger": {
+      "front_leg_armor_2": { "next_part_id": "leg_flesh_4", "label": "剝除前腿重甲 → 露出 2 甲腿部內層肉（致死）" },
+      "rear_leg_armor_2": { "next_part_id": "leg_flesh_4", "label": "剝除後腿重甲 → 露出 2 甲腿部內層肉（致死）" },
+      "torso_armor_2": { "next_part_id": "inner_flesh", "label": "剝除側腹重甲 → 露出 1 甲軀幹內層肉（對本體 300% 傷害）" }
+    },
+    "charger_behemoth": {
+      "front_leg_armor_2": { "next_part_id": "leg_flesh_4", "label": "剝除前腿重甲 → 露出 2 甲腿部內層肉（致死）" },
+      "rear_leg_armor_2": { "next_part_id": "leg_flesh_4", "label": "剝除後腿重甲 → 露出 2 甲腿部內層肉（致死）" },
+      "torso_armor_2": { "next_part_id": "inner_flesh", "label": "剝除側腹重甲 → 露出 1 甲軀幹內層肉（對本體 300% 傷害）" }
+    },
+    "caustic_charger": {
+      "front_leg_armor_2": { "next_part_id": "leg_flesh_4", "label": "剝除前腿重甲 → 露出 2 甲腿部內層肉（致死）" },
+      "rear_leg_armor_2": { "next_part_id": "leg_flesh_4", "label": "剝除後腿重甲 → 露出 2 甲腿部內層肉（致死）" },
+      "torso_armor_2": { "next_part_id": "inner_flesh", "label": "剝除側腹重甲 → 露出 1 甲軀幹內層肉（對本體 300% 傷害）" }
+    },
+    "rupture_charger": {
+      "front_leg_armor_2": { "next_part_id": "leg_flesh_4", "label": "剝除前腿重甲 → 露出 2 甲腿部內層肉（致死）" },
+      "rear_leg_armor_2": { "next_part_id": "leg_flesh_4", "label": "剝除後腿重甲 → 露出 2 甲腿部內層肉（致死）" },
+      "torso_armor_2": { "next_part_id": "inner_flesh", "label": "剝除側腹重甲 → 露出 1 甲軀幹內層肉（對本體 300% 傷害）" }
+    },
+    "bile_titan": {
+      "torso_armor_2": { "next_part_id": "inner_flesh", "label": "剝除背側重甲 → 露出 0 甲軀幹內層肉（致死）" },
+      "leg_armor_12": { "next_part_id": "leg_flesh_3", "label": "剝除腿部裝甲 → 露出腿部內層肉（致死）" }
+    },
+    "spore_burst_bile_titan": {
+      "torso_armor_2": { "next_part_id": "inner_flesh", "label": "剝除背側重甲 → 露出 0 甲軀幹內層肉（致死）" },
+      "leg_armor_12": { "next_part_id": "leg_flesh_3", "label": "剝除腿部裝甲 → 露出腿部內層肉（致死）" }
+    },
+    "impaler": {
+      "torso_armor_2": { "next_part_id": "inner_flesh", "label": "剝除軀幹重甲 → 露出 0 甲內層肉（致死）" },
+      "leg_armor_4": { "next_part_id": "leg_flesh_4", "label": "剝除腿部重甲 → 露出 0 甲腿部內層肉（致死）" },
+      "tentacle_armor_3": { "next_part_id": "tentacle_flesh_3", "label": "剝除觸手重甲 → 露出 1 甲觸手內層肉" }
+    },
+    "hive_lord": {
+      "dorsal_plate_armor_6": { "next_part_id": "inner_flesh_6", "label": "擊碎背甲板 → 露出 2 甲內層肉" },
+      "sterna_plate_armor_6": { "next_part_id": "inner_flesh_6", "label": "擊碎胸腹甲板 → 露出 2 甲內層肉" },
+      "lower_sterna_plate_armor": { "next_part_id": "inner_flesh_6", "label": "擊碎下腹甲板 → 露出 2 甲內層肉" }
+    },
+    "dragonroach": {
+      "carapace_2": { "next_part_id": "thorax_innards", "label": "擊破 4 甲背甲 → 露出胸部內臟（致死）" }
+    },
+    "hive_guard": {
+      "frontal_tarsal_plate_armor_2": { "next_part_id": "front_legs_2", "label": "擊破 3 甲前肢護甲板 → 露出 1 甲前腿" }
+    },
+    "agitator": {
+      "helmet": { "next_part_id": "head", "label": "擊碎 2 甲頭盔（200 HP）→ 露出 1 甲頭部（150 HP 致死）" },
+      "torso_armor": { "next_part_id": "torso", "label": "擊碎 2 甲軀幹護甲（300 HP）→ 露出 2 甲胸甲軀幹（致死）" },
+      "pauldrons_2": { "next_part_id": "upper_arms_2", "label": "擊碎 2 甲肩甲 → 露出 1 甲上臂" }
+    },
+    "radical": {
+      "pauldron": { "next_part_id": "upper_arms_2", "label": "擊碎 2 甲肩甲（200 HP）→ 露出 1 甲上臂" }
+    },
+    "factory_strider": {
+      "head_armor": { "next_part_id": "head_body_broken_head_armor", "label": "擊破頭部外甲 → 露出 4 甲頭部內部結構（致死）" },
+      "neck_armor": { "next_part_id": "neck", "label": "擊破頸部外甲 → 露出 4 甲頸部弱點（致死）" },
+      "front_armor": { "next_part_id": "circuits_front_broken_front_armor", "label": "擊破正面裝甲 → 露出 3 甲前側電路（1200 HP 致死）" },
+      "side_armor_2": { "next_part_id": "side_circuits_2_broken_side_armor", "label": "擊破側面裝甲 → 露出 3 甲側面電路（1200 HP 致死）" },
+      "rear_armor": { "next_part_id": "rear_circuits_broken_rear_armor", "label": "擊破後方裝甲 → 露出 3 甲後方電路（1200 HP 致死）" },
+      "leg_armor_8": { "next_part_id": "leg_assembly_4_broken_leg_armor", "label": "擊破腿部外甲 → 露出 4 甲腿部總成（致死）" }
+    },
+    "war_strider": {
+      "greaves_2": { "next_part_id": "legs_2", "label": "擊破護脛外甲 → 露出 4 甲腿部（致死）" }
+    },
+    "vox_engine": {
+      "torso_flaps_2": { "next_part_id": "vents_6", "label": "擊破軀幹裝甲片 → 露出 1 甲散熱口" }
+    },
+    "overseer": {
+      "chest_armor": { "next_part_id": "torso", "label": "擊碎 2 甲胸甲（150 HP）→ 露出 1 甲軀幹肉體（致死）" },
+      "crotch_armor": { "next_part_id": "torso", "label": "擊碎 2 甲胯部護甲 → 露出 1 甲軀幹肉體（致死）" },
+      "limb_armor_8": { "next_part_id": "right_arm", "label": "擊碎四肢護甲 → 露出 1 甲右臂（致死）" }
+    },
+    "elevated_overseer": {
+      "chest_armor": { "next_part_id": "torso", "label": "擊碎 2 甲胸甲（150 HP）→ 露出 1 甲軀幹肉體（致死）" },
+      "crotch_armor": { "next_part_id": "torso", "label": "擊碎 2 甲胯部護甲 → 露出 1 甲軀幹肉體（致死）" },
+      "limb_armor": { "next_part_id": "right_arm", "label": "擊碎四肢護甲 → 露出 1 甲右臂（致死）" }
+    },
+    "crescent_overseer": {
+      "chest_armor": { "next_part_id": "torso", "label": "擊碎 2 甲胸甲（150 HP）→ 露出 1 甲軀幹肉體（致死）" },
+      "crotch_armor": { "next_part_id": "torso", "label": "擊碎 2 甲胯部護甲 → 露出 1 甲軀幹肉體（致死）" },
+      "limb_armor": { "next_part_id": "right_arm", "label": "擊碎四肢護甲 → 露出 1 甲右臂（致死）" }
+    },
+    "gatekeeper": {
+      "shield": { "next_part_id": "pilot", "label": "擊破 2 甲護盾（1300 HP）→ 轉攻 2 甲駕駛員（700 HP 致死）" },
+      "carapace_2": { "next_part_id": "internals_2", "label": "擊破 4 甲背甲 → 露出 2 甲內部結構（致死）" },
+      "leg_armor_6": { "next_part_id": "legs_broken_armor_3", "label": "擊破 4 甲腿部護甲 → 露出 3 甲腿部（致死）" },
+      "arm_armor_2": { "next_part_id": "arms_broken_armor_2", "label": "擊破 4 甲手臂護甲 → 露出 3 甲手臂" }
+    },
+    "veracitor": {
+      "shield": { "next_part_id": "pilot", "label": "擊破 2 甲護盾（1300 HP）→ 轉攻 2 甲駕駛員（700 HP 致死）" },
+      "carapace_2": { "next_part_id": "internals_2", "label": "擊破 3 甲背甲（400 HP）→ 露出 1 甲內部結構（600 HP 致死）" }
+    },
+    "crusher": {
+      "helmet": { "next_part_id": "head", "label": "擊碎 4 甲頭盔（300 HP）→ 露出 1 甲頭部（300 HP 致死！）" }
+    },
+    "warp_ship": {
+      "shield": { "next_part_id": "main", "label": "擊破 0 甲能量護盾（2500 HP）→ 攻擊 5 甲船體本體" }
+    },
+    "harvester": {
+      "shield": { "next_part_id": "left_hip_joint", "label": "擊破能量護盾（1500 HP）→ 轉攻 3 甲髖關節弱點（致死）" },
+      "carapace_2": { "next_part_id": "internals_2", "label": "擊破 4 甲背甲 → 露出 2 甲內部結構（致死）" },
+      "left_upper_thigh_armor": { "next_part_id": "exposed_leg_internals", "label": "擊破上大腿護甲 → 露出 3 甲外露腿部內部（致死）" },
+      "right_middle_upper_thigh_armor_2": { "next_part_id": "right_left_upper_leg_internals_3", "label": "擊破上大腿護甲 → 露出 3 甲上腿部內部（致死）" },
+      "lower_thigh_armor_3": { "next_part_id": "lower_leg_internals_3", "label": "擊破下大腿護甲 → 露出 3 甲下腿部內部（致死）" },
+      "shin_armor_3": { "next_part_id": "lower_leg_internals_3", "label": "擊破小腿護甲 → 露出 3 甲下腿部內部（致死）" }
+    },
+    "leviathan": {
+      "front_vertebra": { "next_part_id": "internals", "label": "擊破 5 甲前椎節 → 露出 4 甲內部結構（致死）" },
+      "forward_middle_vertebra": { "next_part_id": "internals", "label": "擊破 5 甲中前椎節 → 露出 4 甲內部結構（致死）" },
+      "rearward_middle_vertebra": { "next_part_id": "internals", "label": "擊破 5 甲中後椎節 → 露出 4 甲內部結構（致死）" },
+      "front_fins_2": { "next_part_id": "internals", "label": "擊破 5 甲前鰭片 → 露出 4 甲內部結構（致死）" }
+    }
+  }
+}

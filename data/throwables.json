@@ -1,0 +1,770 @@
+{
+    "schema_version":  "1.0",
+    "game_version":  "01.008.001",
+    "source":  "https://helldivers.wiki.gg/",
+    "updated_at":  "2026-12-27",
+    "throwables":  [
+                       {
+                           "id":  "be_3_hive",
+                           "name_zh":  "BE-3 Hive",
+                           "name_en":  "BE-3 Hive",
+                           "wiki_title":  "BE-3 Hive",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP4_Icon.png?2cca53",
+                           "start_count":  4,
+                           "max_count":  4,
+                           "supply_refill":  2,
+                           "ap":  0,
+                           "demo":  10,
+                           "stun":  10,
+                           "push":  7,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  100,
+                                             "inner_durable":  100,
+                                             "inner_ap":  0,
+                                             "inner_radius_m":  1,
+                                             "outer_radius_m":  2,
+                                             "aoe_duration_s":  0,
+                                             "demo":  10,
+                                             "stun":  10,
+                                             "push":  7
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  {
+                                            "count":  6,
+                                            "standard_damage":  150,
+                                            "durable_damage":  150,
+                                            "ap":  4
+                                        }
+                       },
+                       {
+                           "id":  "g_10_incendiary",
+                           "name_zh":  "G-10 燃燒彈",
+                           "name_en":  "G-10 Incendiary",
+                           "wiki_title":  "G-10 Incendiary",
+                           "type":  "incendiary",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP3_Icon.png?646cda",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  3,
+                           "demo":  30,
+                           "stun":  20,
+                           "push":  15,
+                           "statuses":  [
+                                            "Fire"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  300,
+                                             "inner_durable":  300,
+                                             "inner_ap":  3,
+                                             "inner_radius_m":  1,
+                                             "outer_radius_m":  7,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  20,
+                                             "push":  15
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_109_urchin",
+                           "name_zh":  "G-109 海膽",
+                           "name_en":  "G-109 Urchin",
+                           "wiki_title":  "G-109 Urchin",
+                           "type":  "stun",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV6_Icon.png?4ced5a",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  6,
+                           "demo":  0,
+                           "stun":  50,
+                           "push":  0,
+                           "statuses":  [
+                                            "Stun Large"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  0,
+                                             "inner_durable":  0,
+                                             "inner_ap":  6,
+                                             "inner_radius_m":  2,
+                                             "outer_radius_m":  4,
+                                             "aoe_duration_s":  0,
+                                             "demo":  0,
+                                             "stun":  50,
+                                             "push":  0
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "k_2_throwing_knife",
+                           "name_zh":  "K-2 飛刀",
+                           "name_en":  "K-2 Throwing Knife",
+                           "wiki_title":  "K-2 Throwing Knife",
+                           "type":  "ballistic",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV3_Icon.png?d283f3",
+                           "start_count":  10,
+                           "max_count":  20,
+                           "supply_refill":  20,
+                           "ap":  0,
+                           "demo":  0,
+                           "stun":  0,
+                           "push":  0,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  null,
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_11_caltrops",
+                           "name_zh":  "G-11 蒺藜",
+                           "name_en":  "G-11 Caltrops",
+                           "wiki_title":  "G-11 Caltrops",
+                           "type":  "stun",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP3_Icon.png?646cda",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  3,
+                           "demo":  10,
+                           "stun":  30,
+                           "push":  0,
+                           "statuses":  [
+                                            "Stun Small"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  50,
+                                             "inner_durable":  10,
+                                             "inner_ap":  3,
+                                             "inner_radius_m":  1,
+                                             "outer_radius_m":  10,
+                                             "aoe_duration_s":  0,
+                                             "demo":  10,
+                                             "stun":  30,
+                                             "push":  0
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_12_high_explosive",
+                           "name_zh":  "G-12 高爆彈",
+                           "name_en":  "G-12 High Explosive",
+                           "wiki_title":  "G-12 High Explosive",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP4_Icon.png?2cca53",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  4,
+                           "demo":  30,
+                           "stun":  30,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  800,
+                                             "inner_durable":  800,
+                                             "inner_ap":  4,
+                                             "inner_radius_m":  2.5,
+                                             "outer_radius_m":  7,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  30,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_123_thermite",
+                           "name_zh":  "G-123 鋁熱彈",
+                           "name_en":  "G-123 Thermite",
+                           "wiki_title":  "G-123 Thermite",
+                           "type":  "anti_tank",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV7_Icon.png?6bfa27",
+                           "start_count":  2,
+                           "max_count":  3,
+                           "supply_refill":  2,
+                           "ap":  7,
+                           "demo":  30,
+                           "stun":  20,
+                           "push":  40,
+                           "statuses":  [
+                                            "Thermite",
+                                            "Fire"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  2000,
+                                             "inner_durable":  2000,
+                                             "inner_ap":  7,
+                                             "inner_radius_m":  1.5,
+                                             "outer_radius_m":  2.5,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  20,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_13_incendiary_impact",
+                           "name_zh":  "G-13 衝擊燃燒彈",
+                           "name_en":  "G-13 Incendiary Impact",
+                           "wiki_title":  "G-13 Incendiary Impact",
+                           "type":  "incendiary",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV3_Icon.png?d283f3",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  3,
+                           "demo":  30,
+                           "stun":  20,
+                           "push":  15,
+                           "statuses":  [
+                                            "Fire"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  150,
+                                             "inner_durable":  150,
+                                             "inner_ap":  3,
+                                             "inner_radius_m":  1,
+                                             "outer_radius_m":  7,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  20,
+                                             "push":  15
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_142_pyrotech",
+                           "name_zh":  "G-142 煙火表演",
+                           "name_en":  "G-142 Pyrotech",
+                           "wiki_title":  "G-142 Pyrotech",
+                           "type":  "incendiary",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP7_Icon.png?8402a1",
+                           "start_count":  4,
+                           "max_count":  6,
+                           "supply_refill":  3,
+                           "ap":  3,
+                           "demo":  30,
+                           "stun":  50,
+                           "push":  40,
+                           "statuses":  [
+                                            "Fire"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  50,
+                                             "inner_durable":  50,
+                                             "inner_ap":  3,
+                                             "inner_radius_m":  2.5,
+                                             "outer_radius_m":  5,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  50,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_16_impact",
+                           "name_zh":  "G-16 衝擊彈",
+                           "name_en":  "G-16 Impact",
+                           "wiki_title":  "G-16 Impact",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV4_Icon.png?6d16b7",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  4,
+                           "demo":  30,
+                           "stun":  30,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  400,
+                                             "inner_durable":  400,
+                                             "inner_ap":  4,
+                                             "inner_radius_m":  2.5,
+                                             "outer_radius_m":  7,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  30,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_23_stun",
+                           "name_zh":  "G-23 暈眩彈",
+                           "name_en":  "G-23 Stun",
+                           "wiki_title":  "G-23 Stun",
+                           "type":  "stun",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV6_Icon.png?4ced5a",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  6,
+                           "demo":  0,
+                           "stun":  50,
+                           "push":  0,
+                           "statuses":  [
+                                            "Stun Large"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  0,
+                                             "inner_durable":  0,
+                                             "inner_ap":  6,
+                                             "inner_radius_m":  1,
+                                             "outer_radius_m":  10,
+                                             "aoe_duration_s":  0,
+                                             "demo":  0,
+                                             "stun":  50,
+                                             "push":  0
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_3_smoke",
+                           "name_zh":  "G-3 煙霧彈",
+                           "name_en":  "G-3 Smoke",
+                           "wiki_title":  "G-3 Smoke",
+                           "type":  "smoke",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP-1_Icon.png?4e139f",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  0,
+                           "demo":  0,
+                           "stun":  0,
+                           "push":  0,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  null,
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_31_arc",
+                           "name_zh":  "G-31 電弧手榴彈",
+                           "name_en":  "G-31 Arc",
+                           "wiki_title":  "G-31 Arc",
+                           "type":  "stun",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP4_Icon.png?2cca53",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  6,
+                           "demo":  0,
+                           "stun":  35,
+                           "push":  10,
+                           "statuses":  [
+                                            "Stun Small"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  0,
+                                             "inner_durable":  0,
+                                             "inner_ap":  6,
+                                             "inner_radius_m":  1,
+                                             "outer_radius_m":  10,
+                                             "aoe_duration_s":  0,
+                                             "demo":  0,
+                                             "stun":  0,
+                                             "push":  0
+                                         },
+                           "projectile":  {
+                                              "standard_damage":  100,
+                                              "durable_damage":  70,
+                                              "ap":  4,
+                                              "damage_type":  "Arc"
+                                          },
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_4_gas",
+                           "name_zh":  "G-4 毒氣彈",
+                           "name_en":  "G-4 Gas",
+                           "wiki_title":  "G-4 Gas",
+                           "type":  "gas",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV6_Icon.png?4ced5a",
+                           "start_count":  3,
+                           "max_count":  4,
+                           "supply_refill":  2,
+                           "ap":  6,
+                           "demo":  30,
+                           "stun":  10,
+                           "push":  10,
+                           "statuses":  [
+                                            "Gas",
+                                            "Gas_Confusion"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  3,
+                                             "inner_durable":  3,
+                                             "inner_ap":  6,
+                                             "inner_radius_m":  2,
+                                             "outer_radius_m":  7,
+                                             "aoe_duration_s":  15,
+                                             "demo":  30,
+                                             "stun":  10,
+                                             "push":  10
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_48_giga_grenade",
+                           "name_zh":  "G-48 巨型手榴彈",
+                           "name_en":  "G-48 Giga Grenade",
+                           "wiki_title":  "G-48 Giga Grenade",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP5_Icon.png?af3eb7",
+                           "start_count":  2,
+                           "max_count":  2,
+                           "supply_refill":  2,
+                           "ap":  5,
+                           "demo":  40,
+                           "stun":  40,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  2000,
+                                             "inner_durable":  2000,
+                                             "inner_ap":  5,
+                                             "inner_radius_m":  2,
+                                             "outer_radius_m":  12,
+                                             "aoe_duration_s":  0,
+                                             "demo":  40,
+                                             "stun":  40,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_50_seeker",
+                           "name_zh":  "G-50 追擊者",
+                           "name_en":  "G-50 Seeker",
+                           "wiki_title":  "G-50 Seeker",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV4_Icon.png?6d16b7",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  4,
+                           "demo":  30,
+                           "stun":  30,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  500,
+                                             "inner_durable":  500,
+                                             "inner_ap":  4,
+                                             "inner_radius_m":  3.5,
+                                             "outer_radius_m":  7,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  30,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_6_frag",
+                           "name_zh":  "G-6 破片彈",
+                           "name_en":  "G-6 Frag",
+                           "wiki_title":  "G-6 Frag",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV3_Icon.png?d283f3",
+                           "start_count":  4,
+                           "max_count":  6,
+                           "supply_refill":  4,
+                           "ap":  3,
+                           "demo":  20,
+                           "stun":  25,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  500,
+                                             "inner_durable":  500,
+                                             "inner_ap":  3,
+                                             "inner_radius_m":  4,
+                                             "outer_radius_m":  10,
+                                             "aoe_duration_s":  0,
+                                             "demo":  20,
+                                             "stun":  25,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  {
+                                            "count":  35,
+                                            "standard_damage":  110,
+                                            "durable_damage":  35,
+                                            "ap":  3
+                                        }
+                       },
+                       {
+                           "id":  "g_60_anti_tank_seeker",
+                           "name_zh":  "G-60 反坦克追擊者",
+                           "name_en":  "G-60 ANTI-TANK Seeker",
+                           "wiki_title":  "G-60 ANTI-TANK Seeker",
+                           "type":  "anti_tank",
+                           "image_url":  "",
+                           "start_count":  2,
+                           "max_count":  3,
+                           "supply_refill":  2,
+                           "ap":  5,
+                           "demo":  40,
+                           "stun":  40,
+                           "push":  45,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  1800,
+                                             "inner_durable":  1800,
+                                             "inner_ap":  5,
+                                             "inner_radius_m":  4,
+                                             "outer_radius_m":  12,
+                                             "aoe_duration_s":  0,
+                                             "demo":  40,
+                                             "stun":  40,
+                                             "push":  45
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_7_pineapple",
+                           "name_zh":  "G-7 鳳梨",
+                           "name_en":  "G-7 Pineapple",
+                           "wiki_title":  "G-7 Pineapple",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP3_Icon.png?646cda",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  3,
+                           "demo":  30,
+                           "stun":  25,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  300,
+                                             "inner_durable":  300,
+                                             "inner_ap":  3,
+                                             "inner_radius_m":  4,
+                                             "outer_radius_m":  10,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  25,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  {
+                                            "count":  18,
+                                            "standard_damage":  300,
+                                            "durable_damage":  300,
+                                            "ap":  3
+                                        }
+                       },
+                       {
+                           "id":  "g_8_immolation",
+                           "name_zh":  "G-8 焚毀",
+                           "name_en":  "G-8 Immolation",
+                           "wiki_title":  "G-8 Immolation",
+                           "type":  "incendiary",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP0_Icon.png?1000ef",
+                           "start_count":  4,
+                           "max_count":  6,
+                           "supply_refill":  3,
+                           "ap":  0,
+                           "demo":  0,
+                           "stun":  40,
+                           "push":  0,
+                           "statuses":  [
+                                            "Fire"
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  20,
+                                             "inner_durable":  20,
+                                             "inner_ap":  0,
+                                             "inner_radius_m":  4,
+                                             "outer_radius_m":  10,
+                                             "aoe_duration_s":  0,
+                                             "demo":  0,
+                                             "stun":  40,
+                                             "push":  0
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_89_smokescreen",
+                           "name_zh":  "G-89 煙霧",
+                           "name_en":  "G-89 Smokescreen",
+                           "wiki_title":  "G-89 Smokescreen",
+                           "type":  "smoke",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP-1_Icon.png?4e139f",
+                           "start_count":  4,
+                           "max_count":  5,
+                           "supply_refill":  3,
+                           "ap":  0,
+                           "demo":  0,
+                           "stun":  0,
+                           "push":  0,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  null,
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_40_k_melta_mine",
+                           "name_zh":  "G/40-K 熱熔地雷",
+                           "name_en":  "G/40-K Melta Mine",
+                           "wiki_title":  "G/40-K Melta Mine",
+                           "type":  "anti_tank",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP7_Icon.png?8402a1",
+                           "start_count":  3,
+                           "max_count":  4,
+                           "supply_refill":  2,
+                           "ap":  7,
+                           "demo":  40,
+                           "stun":  40,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  2000,
+                                             "inner_durable":  2000,
+                                             "inner_ap":  7,
+                                             "inner_radius_m":  2.5,
+                                             "outer_radius_m":  6,
+                                             "aoe_duration_s":  0,
+                                             "demo":  40,
+                                             "stun":  40,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "g_sh_39_shield",
+                           "name_zh":  "G/SH-39 防護罩",
+                           "name_en":  "G/SH-39 Shield",
+                           "wiki_title":  "G/SH-39 Shield",
+                           "type":  "utility",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP-1_Icon.png?4e139f",
+                           "start_count":  3,
+                           "max_count":  4,
+                           "supply_refill":  2,
+                           "ap":  0,
+                           "demo":  0,
+                           "stun":  0,
+                           "push":  0,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  null,
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "ted_63_dynamite",
+                           "name_zh":  "TED-63 炸藥",
+                           "name_en":  "TED-63 Dynamite",
+                           "wiki_title":  "TED-63 Dynamite",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP4_Icon.png?2cca53",
+                           "start_count":  3,
+                           "max_count":  4,
+                           "supply_refill":  2,
+                           "ap":  4,
+                           "demo":  40,
+                           "stun":  40,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  1000,
+                                             "inner_durable":  1000,
+                                             "inner_ap":  4,
+                                             "inner_radius_m":  6,
+                                             "outer_radius_m":  12,
+                                             "aoe_duration_s":  0,
+                                             "demo":  40,
+                                             "stun":  40,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  null
+                       },
+                       {
+                           "id":  "tm_1_lure_mine",
+                           "name_zh":  "TM-1 誘餌地雷",
+                           "name_en":  "TM-1 Lure Mine",
+                           "wiki_title":  "TM-1 Lure Mine",
+                           "type":  "explosive",
+                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP5_Icon.png?af3eb7",
+                           "start_count":  3,
+                           "max_count":  4,
+                           "supply_refill":  2,
+                           "ap":  5,
+                           "demo":  30,
+                           "stun":  30,
+                           "push":  40,
+                           "statuses":  [
+
+                                        ],
+                           "explosion":  {
+                                             "inner_damage":  1000,
+                                             "inner_durable":  1000,
+                                             "inner_ap":  5,
+                                             "inner_radius_m":  2,
+                                             "outer_radius_m":  8,
+                                             "aoe_duration_s":  0,
+                                             "demo":  30,
+                                             "stun":  30,
+                                             "push":  40
+                                         },
+                           "projectile":  null,
+                           "shrapnel":  {
+                                            "count":  35,
+                                            "standard_damage":  110,
+                                            "durable_damage":  35,
+                                            "ap":  3
+                                        }
+                       }
+                   ]
+}
