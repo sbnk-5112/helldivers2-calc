@@ -181,7 +181,15 @@ for ($i = 0; $i -lt $allTitles.Count; $i += $batchSize) {
             $pctMainRaw = $fields['percent_to_main']
             $pctMain = if ($isMainRow) { 1.0 } elseif (-not $pctMainRaw -or $pctMainRaw -eq '-' -or $pctMainRaw -eq '0%') { 0.0 } else { [Math]::Round((Parse-Number $pctMainRaw 0) / 100.0, 2) }
             $dmgCap = ($fields['dmg_cap_main'] -match '(?i)yes')
-            $fatal = ($fields['fatal'] -match '(?i)yes')
+            $fatalRaw = if ($fields.ContainsKey('fatal')) { $fields['fatal'] } else { "" }
+            $fatal = ($fatalRaw -match '(?i)yes')
+            $fatalCount = 1
+            if ($fatal -and $fatalRaw -match '(?i)both') {
+                $fatalCount = 2
+            } elseif ($fatal -and $fatalRaw -match '(?i)all' -and $pNameEn -match '\((\d+)\)') {
+                $fatalCount = [int]$Matches[1]
+            }
+            $demoOnly = (-not $isMainPool -and $hpRaw -match '^\s*(?:-|N/A|None)\s*$' -and $fatal)
 
             $bleedHp = 0
             $bleedRate = 0
@@ -226,6 +234,8 @@ for ($i = 0; $i -lt $allTitles.Count; $i += $batchSize) {
                 percent_to_main = $pctMain
                 dmg_cap_main = $dmgCap
                 fatal = $fatal
+                fatal_count = $fatalCount
+                demo_only = $demoOnly
                 bleed_hp = $bleedHp
                 bleed_rate = $bleedRate
                 exdr = $exdrVal
@@ -233,7 +243,7 @@ for ($i = 0; $i -lt $allTitles.Count; $i += $batchSize) {
                 side_image_file = $sideImg
                 front_image_url = ""
                 side_image_url = ""
-                notes = $(if ($fatal -and $bleedHp -gt 0 -and $bleedRate -gt 0) { "擊破後進入流血（$bleedHp HP，每秒 -$bleedRate）。" } elseif ($fatal) { "致命部位，擊破即擊殺。" } else { "非致命部位，傷害以 $([Math]::Round($pctMain * 100))% 傳導至本體。" })
+                notes = $(if ($demoOnly) { "純破壞力目標（需投擲手榴彈或具足夠 Demo 值之爆炸物進入口引爆，一般子彈無法擊破）。" } elseif ($fatal -and $fatalCount -gt 1) { "致命部位，需將全部 $fatalCount 個（各 $hpVal HP）皆擊破才致死。" } elseif ($fatal -and $bleedHp -gt 0 -and $bleedRate -gt 0) { "擊破後進入流血（$bleedHp HP，每秒 -$bleedRate）。" } elseif ($fatal) { "致命部位，擊破即擊殺。" } else { "非致命部位，傷害以 $([Math]::Round($pctMain * 100))% 傳導至本體。" })
             })
         }
 

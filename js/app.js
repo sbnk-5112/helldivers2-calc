@@ -23,7 +23,9 @@
       includeExplosion: true,
       includeDot: true,
       superiorPacking: false,
-      teamReload: false
+      teamReload: false,
+      allPartsSort: 'btk',
+      allPartsHideUnviable: false
     },
     m2: {
       faction: 'all',
@@ -270,9 +272,15 @@
     if (!enemy) return '';
     sel.innerHTML = enemy.parts.map(p => {
       const hasChain = Boolean(getArmorChain(enemy, p));
-      const tag = hasChain ? ' [可破甲連打]' : '';
+      const tags = [];
+      if (hasChain) tags.push('[可破甲連打]');
+      if (p.fatal && p.fatal_count > 1) tags.push(`[需全破 ${p.fatal_count} 個]`);
+      if (p.demo_only) tags.push('[純爆破目標]');
+      const tag = tags.length ? ' ' + tags.join(' ') : '';
       const hasConstExtra = !p.is_main_pool && p.bleed_hp > 0 && p.bleed_rate === 0;
-      const hpText = hasConstExtra ? `有效 ${p.hp + p.bleed_hp} HP (${p.hp}+${p.bleed_hp})` : `${p.hp} HP`;
+      const hpText = p.demo_only
+        ? '純破壞力目標'
+        : (hasConstExtra ? `有效 ${p.hp + p.bleed_hp} HP (${p.hp}+${p.bleed_hp})` : `${p.hp} HP`);
       return `<option value="${p.id}">${p.name_zh}（AV${p.av}｜${hpText}｜耐久 ${Math.round(p.durability * 100)}%）${tag}</option>`;
     }).join('');
     const nextPartId = enemy.parts.some(p => p.id === currentPartId) ? currentPartId : enemy.parts[0].id;
@@ -440,8 +448,8 @@
       : '';
 
     document.getElementById('m1-part-brief').innerHTML = `
-      <div><strong>部位數值：</strong>${hpBriefText}（本體 ${enemy.main_hp} HP）｜<strong>AV${part.av}</strong>｜耐久 ${Math.round(part.durability * 100)}%｜爆炸抗性 ${Math.round(part.exdr * 100)}%</div>
-      <div><strong>致死性：</strong>${part.fatal ? '致命部位' : '非致命部位'}${bleedBriefText}｜傳導至本體 ${Math.round(part.percent_to_main * 100)}%${part.dmg_cap_main ? '（有溢出上限）' : ''}</div>
+      <div><strong>部位數值：</strong>${part.demo_only ? '純破壞力目標（無血量條）' : hpBriefText}（本體 ${enemy.main_hp} HP）｜<strong>AV${part.av}</strong>｜耐久 ${Math.round(part.durability * 100)}%｜爆炸抗性 ${Math.round(part.exdr * 100)}%</div>
+      <div><strong>致死性：</strong>${part.demo_only ? '純爆破致死（需 Demo 炸毀）' : (part.fatal ? (part.fatal_count > 1 ? `致命部位（需全部 ${part.fatal_count} 個皆擊破，合計 ${effPartHp * part.fatal_count} HP）` : '致命部位') : '非致命部位')}${bleedBriefText}｜傳導至本體 ${Math.round(part.percent_to_main * 100)}%${part.dmg_cap_main ? '（有溢出上限）' : ''}</div>
       <div style="margin-top:4px;">${part.notes}</div>
     `;
 
@@ -490,9 +498,11 @@
         } else {
           btkSub = res.shotsToFinishBleed
             ? `擊破流血 ${res.shotsToKill} 發｜硬補死約 ${res.shotsToFinishBleed} 發`
-            : (res.shotsToBreakPart && res.shotsToBreakPart !== res.shotsToKill
-              ? `破部位 ${res.shotsToBreakPart} 發｜打空本體 ${res.shotsToKill} 發`
-              : (ammoModel === 'infinite' ? '無彈匣限制' : `佔單彈匣 ${res.magUsagePct.toFixed(1)}%`));
+            : (res.killReason === 'part_fatal_multi'
+              ? `斷單側 ${res.shotsToBreakPart} 發｜全破 ${part.fatal_count || 2} 個共 ${res.shotsToKill} 發`
+              : (res.shotsToBreakPart && res.shotsToBreakPart !== res.shotsToKill
+                ? `破部位 ${res.shotsToBreakPart} 發｜打空本體 ${res.shotsToKill} 發`
+                : (ammoModel === 'infinite' ? '無彈匣限制' : `佔單彈匣 ${res.magUsagePct.toFixed(1)}%`)));
         }
       }
     }
@@ -639,10 +649,15 @@
         `);
       }
 
+      const partHpSummary = part.demo_only
+        ? '純爆破目標（無血量條）'
+        : (part.fatal && part.fatal_count > 1
+          ? `單側 ${effPartHp} HP × ${part.fatal_count} 個（各側獨立計算，不跨肢溢出）`
+          : `部位有效血量 ${effPartHp} HP`);
       stepsHtml.push(`
         <div class="step-block">
           <h3>總結：單次結算與擊殺模擬</h3>
-          <div class="formula">單次對部位總傷 = <strong>${s.totalPartDamagePerShot}</strong>（部位有效血量 ${effPartHp} HP）｜單次對本體總傷 = <strong>${s.totalMainDamagePerShot.toFixed(1)}</strong>（本體 ${enemy.main_hp} HP）</div>
+          <div class="formula">單次對部位總傷 = <strong>${s.totalPartDamagePerShot}</strong>（${partHpSummary}）｜單次對本體總傷 = <strong>${s.totalMainDamagePerShot.toFixed(1)}</strong>（本體 ${enemy.main_hp} HP）</div>
           <div>結論：<strong>${reasonText}</strong>${res.shotsToKill ? `，共需 <strong>${formatBtkShort(res)}</strong>。` : '。'}</div>
         </div>
       `);
@@ -664,6 +679,146 @@
         <td>${formatResupplyShort(row)}</td>
       </tr>
     `).join('');
+
+    renderM1AllPartsTable(weapon, enemy, opts);
+  }
+
+  function renderM1AllPartsTable(weapon, enemy, opts) {
+    const tbody = document.querySelector('#m1-allparts-table tbody');
+    const ctxEl = document.getElementById('m1-allparts-context');
+    if (!tbody) return;
+    if (ctxEl) {
+      ctxEl.textContent = `${weapon.name_zh} vs ${enemy.variant_zh} @ ${opts.distance}m`;
+    }
+
+    const rows = enemy.parts.map((p, origIdx) => {
+      const chain = getArmorChain(enemy, p);
+      const useChain = Boolean(chain && state.m1.twoStage);
+      const res = useChain
+        ? HD2Calc.simulateTwoStageEngagement(weapon, enemy, p, chain.innerPart, opts)
+        : HD2Calc.simulateEngagement(weapon, enemy, p, opts);
+      const effHp = HD2Calc.getEffectivePartHp(p, enemy);
+      const viable = res.shotsToKill !== null;
+      const btkMetric = viable ? (res.isContinuous ? res.continuousSeconds : res.shotsToKill) : Infinity;
+      const ttkMetric = (viable && res.ttkWithReload !== null) ? res.ttkWithReload : Infinity;
+      return { part: p, origIdx, chain, useChain, res, effHp, viable, btkMetric, ttkMetric };
+    });
+
+    const viableRows = rows.filter(r => r.viable);
+    const minBtk = viableRows.length ? Math.min(...viableRows.map(r => r.btkMetric)) : null;
+    const minTtk = viableRows.length ? Math.min(...viableRows.map(r => r.ttkMetric)) : null;
+    const finiteRes = viableRows.filter(r => r.res.killsPerResupply !== null && Number.isFinite(r.res.killsPerResupply));
+    const maxResupply = finiteRes.length ? Math.max(...finiteRes.map(r => r.res.killsPerResupply)) : null;
+
+    let displayRows = state.m1.allPartsHideUnviable ? rows.filter(r => r.viable) : rows.slice();
+    if (state.m1.allPartsSort === 'btk') {
+      displayRows.sort((a, b) => (a.btkMetric - b.btkMetric) || (a.ttkMetric - b.ttkMetric) || (a.origIdx - b.origIdx));
+    } else if (state.m1.allPartsSort === 'ttk') {
+      displayRows.sort((a, b) => (a.ttkMetric - b.ttkMetric) || (a.btkMetric - b.btkMetric) || (a.origIdx - b.origIdx));
+    }
+
+    if (displayRows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--muted);">目前武器與距離對所有部位皆無法擊殺（請取消勾選「隱藏無法擊殺」或拉近距離）。</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = displayRows.map(r => {
+      const p = r.part;
+      const isSelected = p.id === state.m1.partId;
+      const isBestBtk = r.viable && minBtk !== null && Math.abs(r.btkMetric - minBtk) < 1e-6;
+      const isBestTtk = r.viable && minTtk !== null && Math.abs(r.ttkMetric - minTtk) < 1e-6;
+      const isBestRes = r.viable && maxResupply !== null && r.res.killsPerResupply !== null && Number.isFinite(r.res.killsPerResupply) && Math.abs(r.res.killsPerResupply - maxResupply) < 1e-6;
+
+      const tags = [];
+      if (isSelected) tags.push('<span class="tag-mini tag-active">檢視中</span>');
+      if (isBestBtk && isBestTtk) tags.push('<span class="tag-mini tag-optimal">★ 最優弱點</span>');
+      else if (isBestBtk) tags.push('<span class="tag-mini tag-optimal">最省彈</span>');
+      else if (isBestTtk) tags.push('<span class="tag-mini tag-optimal">最快殺</span>');
+      if (r.useChain) tags.push(`<span class="tag-mini tag-chain">破甲→${r.chain.innerPart.name_zh}</span>`);
+      if (p.fatal && p.fatal_count > 1) tags.push(`<span class="tag-mini">需全破 ${p.fatal_count} 個</span>`);
+      if (p.demo_only) tags.push('<span class="tag-mini">純爆破目標</span>');
+
+      const penHtml = r.useChain
+        ? `${penBadge(r.res.shotA.direct.pen)} → ${penBadge(r.res.shotB.direct.pen)}`
+        : penBadge(r.res.shot.direct.pen);
+
+      const actionWord = weapon.projectile.damage_type === 'Spray' ? '噴射' : '照射';
+      let btkHtml = '<span class="cell-bad">無法擊殺</span>';
+      if (r.viable) {
+        if (r.useChain && !r.res.killedDuringStageA) {
+          btkHtml = r.res.isContinuous
+            ? `${actionWord} ${r.res.continuousSeconds.toFixed(1)} 秒 (${r.res.stageASeconds.toFixed(1)}+${r.res.stageBSeconds.toFixed(1)}s)`
+            : `${r.res.shotsToKill} 發 (${r.res.shotsA}+${r.res.shotsB})`;
+        } else if (r.res.isContinuous) {
+          btkHtml = `${actionWord} ${r.res.continuousSeconds.toFixed(1)} 秒`;
+        } else {
+          btkHtml = `${r.res.shotsToKill} 發`;
+        }
+      }
+
+      const ttkHtml = r.viable && r.res.ttkWithReload !== null
+        ? `${r.res.ttkWithReload.toFixed(2)} s${r.res.reloadsNeeded > 0 ? ` <span style="color:var(--muted);font-size:0.78rem;">(換${r.res.reloadsNeeded})</span>` : ''}`
+        : '—';
+
+      const finalPart = (r.useChain && !r.res.killedDuringStageA && r.res.failedAtStage !== 'A') ? r.chain.innerPart : p;
+      let killTag = '<span class="cell-bad">無法擊殺</span>';
+      if (r.viable) {
+        if (r.res.bleedoutTimeS > 0) {
+          killTag = `<span class="badge badge-warn">流血 ${r.res.bleedoutTimeS.toFixed(1)}s</span>`;
+        } else if (r.useChain && !r.res.killedDuringStageA) {
+          killTag = '<span class="badge badge-good">破甲收頭</span>';
+        } else if (r.res.killReason === 'main_hp' && !finalPart.is_main_pool) {
+          killTag = '<span class="badge badge-good">清空本體</span>';
+        } else if (r.res.killReason === 'part_fatal_multi') {
+          killTag = `<span class="badge badge-good">全破 ${p.fatal_count} 個擊殺</span>`;
+        } else {
+          killTag = '<span class="badge badge-good">直接擊殺</span>';
+        }
+      } else {
+        const failMap = {
+          ricochet: '跳彈／不穿甲',
+          out_of_range: '超出射程',
+          non_fatal_cap: '非致命傳導上限',
+          stage_a_failed: '無法破甲',
+          demo_only: '需手榴彈／高Demo'
+        };
+        killTag = `<span class="cell-bad">${failMap[r.res.killReason] || '無法擊殺'}</span>`;
+      }
+
+      const rowCls = [isSelected ? 'row-active' : '', !r.viable ? 'row-unviable' : ''].filter(Boolean).join(' ');
+      const hasConst = !p.is_main_pool && p.bleed_hp > 0 && p.bleed_rate === 0;
+      const hpStr = p.demo_only
+        ? '純爆破'
+        : (p.fatal && p.fatal_count > 1
+          ? `${p.hp}×${p.fatal_count} HP`
+          : (hasConst ? `${r.effHp} HP (${p.hp}+${p.bleed_hp})` : `${p.hp} HP`));
+
+      return `
+        <tr class="${rowCls}" data-part-id="${p.id}" title="點擊切換至「${p.name_zh}」查看紅標圖與算式">
+          <td>
+            <strong>${p.name_zh}</strong>
+            ${tags.length ? `<div class="part-meta-tags">${tags.join('')}</div>` : ''}
+          </td>
+          <td>AV${p.av}｜${hpStr}｜${Math.round(p.durability * 100)}%</td>
+          <td>${penHtml}</td>
+          <td class="${isBestBtk ? 'cell-best' : ''}">${btkHtml}</td>
+          <td class="${isBestTtk ? 'cell-best' : ''}">${ttkHtml}</td>
+          <td class="${isBestRes ? 'cell-best' : ''}">${formatResupplyShort(r.res)}</td>
+          <td>${killTag}</td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('tr[data-part-id]').forEach(tr => {
+      tr.addEventListener('click', () => {
+        const nextPartId = tr.dataset.partId;
+        if (!nextPartId || nextPartId === state.m1.partId) return;
+        state.m1.partId = nextPartId;
+        const partSel = document.getElementById('m1-part');
+        if (partSel) partSel.value = nextPartId;
+        renderMode1();
+      });
+    });
   }
 
   // ==================== MODE 2 ====================
@@ -985,6 +1140,14 @@
     });
     document.getElementById('m1-teamreload').addEventListener('change', e => {
       state.m1.teamReload = e.target.checked;
+      renderMode1();
+    });
+    document.getElementById('m1-allparts-sort').addEventListener('change', e => {
+      state.m1.allPartsSort = e.target.value;
+      renderMode1();
+    });
+    document.getElementById('m1-allparts-hide-unviable').addEventListener('change', e => {
+      state.m1.allPartsHideUnviable = e.target.checked;
       renderMode1();
     });
 

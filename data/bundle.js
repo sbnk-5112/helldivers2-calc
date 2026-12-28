@@ -6134,7 +6134,8 @@ window.HD2_DATA = {
                                           "exdr":  1,
                                           "front_image_url":  "https://helldivers.wiki.gg/images/Alpha_Commander_Claws_Front.png",
                                           "side_image_url":  "https://helldivers.wiki.gg/images/Alpha_Commander_Claws_Side.png",
-                                          "notes":  "致命部位，擊破即擊殺。"
+                                          "notes":  "致命部位，需將全部 2 個（各 200 HP）皆擊破才致死。",
+                                          "fatal_count":  2
                                       },
                                       {
                                           "id":  "legs_4",
@@ -6545,7 +6546,8 @@ window.HD2_DATA = {
                                           "exdr":  1,
                                           "front_image_url":  "https://helldivers.wiki.gg/images/Brood_Commander_Claws_Front.png",
                                           "side_image_url":  "https://helldivers.wiki.gg/images/Brood_Commander_Claws_Side.png",
-                                          "notes":  "致命部位，擊破即擊殺。"
+                                          "notes":  "致命部位，需將全部 2 個（各 200 HP）皆擊破才致死。",
+                                          "fatal_count":  2
                                       },
                                       {
                                           "id":  "legs_4",
@@ -7815,7 +7817,8 @@ window.HD2_DATA = {
                                           "exdr":  1,
                                           "front_image_url":  "https://helldivers.wiki.gg/images/Hive_Guard_Claws_Front.png",
                                           "side_image_url":  "https://helldivers.wiki.gg/images/Hive_Guard_Claws_Side.png",
-                                          "notes":  "致命部位，擊破即擊殺。"
+                                          "notes":  "致命部位，需將全部 2 個（各 100 HP）皆擊破才致死。",
+                                          "fatal_count":  2
                                       },
                                       {
                                           "id":  "frontal_tarsal_plate_armor_2",
@@ -16449,7 +16452,8 @@ window.HD2_DATA = {
                                           "exdr":  0.6,
                                           "front_image_url":  "https://helldivers.wiki.gg/images/Vox_Engine_Cannons_Front.png",
                                           "side_image_url":  "https://helldivers.wiki.gg/images/Vox_Engine_Cannons_Side.png",
-                                          "notes":  "致命部位，擊破即擊殺。"
+                                          "notes":  "致命部位，需將全部 2 個（各 3500 HP）皆擊破才致死。",
+                                          "fatal_count":  2
                                       },
                                       {
                                           "id":  "missile_launchers_2_icarus_launchers",
@@ -16575,7 +16579,8 @@ window.HD2_DATA = {
                                           "exdr":  0,
                                           "front_image_url":  "https://helldivers.wiki.gg/images/Vox_Engine_Hatches.png",
                                           "side_image_url":  "",
-                                          "notes":  "致命部位，擊破即擊殺。"
+                                          "notes":  "純破壞力目標（需投擲手榴彈或具足夠 Demo 值之爆炸物進入口引爆，一般子彈無法擊破）。",
+                                          "demo_only":  true
                                       },
                                       {
                                           "id":  "undercarriage",

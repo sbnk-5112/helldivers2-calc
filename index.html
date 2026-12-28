@@ -166,6 +166,43 @@
           </div>
         </div>
       </div>
+
+      <!-- All-Parts Weakspot Overview (integrated Mode 3) -->
+      <div class="card allparts-card">
+        <div class="card-header-flex allparts-header">
+          <div>
+            <h2 class="card-title">全部位弱點總覽 <span id="m1-allparts-context" class="context-pill"></span></h2>
+            <p class="hint" style="margin: 2px 0 0;">直接套用上方武器、距離與實戰參數；點擊任一部位列即可切換上方紅標解剖圖與逐步算式。</p>
+          </div>
+          <div class="allparts-controls">
+            <select id="m1-allparts-sort" aria-label="部位排序方式">
+              <option value="btk">依最省發數排序</option>
+              <option value="ttk">依最快擊殺 TTK 排序</option>
+              <option value="default">依原始部位順序</option>
+            </select>
+            <label class="checkbox-label">
+              <input type="checkbox" id="m1-allparts-hide-unviable" />
+              隱藏無法擊殺
+            </label>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table allparts-table" id="m1-allparts-table">
+            <thead>
+              <tr>
+                <th>部位</th>
+                <th>AV / 有效 HP / 耐久</th>
+                <th>直擊穿甲</th>
+                <th>擊殺發數 / 時間</th>
+                <th>TTK (含換彈)</th>
+                <th>單補給包效率</th>
+                <th>擊殺判定</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== MODE 2 ==================== -->

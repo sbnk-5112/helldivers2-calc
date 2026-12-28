@@ -253,10 +253,12 @@
 
     const effectivePartMaxHp = getEffectivePartHp(part, enemy);
     const effectiveMainMaxHp = enemy.main_hp + ((enemy.main_bleed_hp > 0 && enemy.main_bleed_rate === 0) ? enemy.main_bleed_hp : 0);
+    const fatalCount = (part.fatal && part.fatal_count && part.fatal_count > 1) ? part.fatal_count : 1;
 
     let partHp = effectivePartMaxHp;
     let mainHp = effectiveMainMaxHp;
     let partBroken = false;
+    let brokenCount = 0;
     let shotsToBreakPart = null;
     let shotsToKill = null;
     let killReason = null;
@@ -269,10 +271,11 @@
       : Infinity;
 
     const dotDps = (shot.dot && shot.dot.effectiveDps > 0) ? shot.dot.effectiveDps : 0;
-    const canDamageAnything =
+    const canDamageAnything = !part.demo_only && (
       shot.totalPartDamagePerShot > 0 ||
       shot.explosionToMainPerShot > 0 ||
-      dotDps > 0;
+      dotDps > 0
+    );
 
     if (canDamageAnything) {
       for (let s = 1; s <= MAX_SHOTS; s++) {
@@ -309,23 +312,32 @@
           mainHp -= (transferred + shot.explosionToMainPerShot + dotTick);
 
           if (!partBroken && partHp <= 0) {
-            partBroken = true;
-            shotsToBreakPart = s;
+            brokenCount++;
+            if (shotsToBreakPart === null) shotsToBreakPart = s;
 
-            if (part.fatal) {
-              shotsToKill = s;
-              if (part.bleed_hp > 0 && part.bleed_rate > 0) {
-                killReason = 'part_bleedout';
-                bleedoutTimeS = part.bleed_hp / part.bleed_rate;
-                if (shot.totalPartDamagePerShot > 0) {
-                  const overkill = Math.abs(partHp);
-                  const remainingBleed = Math.max(0, part.bleed_hp - overkill);
-                  shotsToFinishBleed = s + Math.ceil(remainingBleed / shot.totalPartDamagePerShot);
-                }
-              } else {
-                killReason = 'part_fatal';
+            if (part.fatal && brokenCount < fatalCount) {
+              // Destroyed 1 of N required parts (e.g. 1 of 2 claws); move to next intact limb (no cross-limb overkill)
+              partHp = effectivePartMaxHp;
+              if (part.dmg_cap_main) {
+                remainingMainTransferCap = effectivePartMaxHp * part.percent_to_main;
               }
-              break;
+            } else {
+              partBroken = true;
+              if (part.fatal) {
+                shotsToKill = s;
+                if (part.bleed_hp > 0 && part.bleed_rate > 0) {
+                  killReason = 'part_bleedout';
+                  bleedoutTimeS = part.bleed_hp / part.bleed_rate;
+                  if (shot.totalPartDamagePerShot > 0) {
+                    const overkill = Math.abs(partHp);
+                    const remainingBleed = Math.max(0, part.bleed_hp - overkill);
+                    shotsToFinishBleed = s + Math.ceil(remainingBleed / shot.totalPartDamagePerShot);
+                  }
+                } else {
+                  killReason = fatalCount > 1 ? 'part_fatal_multi' : 'part_fatal';
+                }
+                break;
+              }
             }
           }
 
@@ -348,9 +360,11 @@
     }
 
     if (!shotsToKill) {
-      killReason = shot.falloff.outOfRange
-        ? 'out_of_range'
-        : (!canDamageAnything ? 'ricochet' : 'non_fatal_cap');
+      killReason = part.demo_only
+        ? 'demo_only'
+        : (shot.falloff.outOfRange
+          ? 'out_of_range'
+          : (!canDamageAnything ? 'ricochet' : 'non_fatal_cap'));
     }
 
     // Timing & Ammo / Resupply Efficiency
@@ -783,6 +797,10 @@
     switch (res.killReason) {
       case 'part_fatal':
         return '擊破部位直接擊殺';
+      case 'part_fatal_multi':
+        return `需將全部 ${part.fatal_count || 2} 個部位（各 ${part.hp} HP）皆擊破方才致死`;
+      case 'demo_only':
+        return '純建築破壞力目標（需投擲手榴彈或高 Demo 爆炸物進入口引爆，無法以一般子彈擊破）';
       case 'part_bleedout':
         return `擊破部位觸發流血（${res.bleedoutTimeS.toFixed(1)} 秒後死亡）`;
       case 'main_hp':
