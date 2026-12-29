@@ -81,12 +81,12 @@
     },
     automatons: {
       chaff: [
-        { enemyId: 'trooper',        weakspotPartId: 'head', bodyPartId: 'torso', distance: 35, weight: 0.55 },
-        { enemyId: 'assault_raider', weakspotPartId: 'head', bodyPartId: 'torso', distance: 35, weight: 0.45 }
+        { enemyId: 'trooper',        weakspotPartId: 'head', bodyPartId: 'torso', distance: 45, weight: 0.55 },
+        { enemyId: 'assault_raider', weakspotPartId: 'head', bodyPartId: 'torso', distance: 45, weight: 0.45 }
       ],
       medium: [
-        { enemyId: 'heavy_devastator',         weakspotPartId: 'head',      bodyPartId: 'torso',         distance: 40, weight: 0.40, weakspotAccessibility: 0.60 },
-        { enemyId: 'reinforced_scout_strider', weakspotPartId: 'rockets_4', bodyPartId: 'turret_system', distance: 40, weight: 0.35, weakspotAccessibility: 0.70 },
+        { enemyId: 'heavy_devastator',         weakspotPartId: 'head',      bodyPartId: 'torso',         distance: 45, weight: 0.40, weakspotAccessibility: 0.60 },
+        { enemyId: 'reinforced_scout_strider', weakspotPartId: 'rockets_4', bodyPartId: 'turret_system', distance: 45, weight: 0.35, weakspotAccessibility: 0.70 },
         { enemyId: 'berserker',                weakspotPartId: 'head',      bodyPartId: 'stomach',       distance: 20, weight: 0.25, weakspotAccessibility: 0.85 }
       ],
       antiTank: [
@@ -105,8 +105,8 @@
         { enemyId: 'fleshmob',          weakspotPartId: 'main',    bodyPartId: 'main',        distance: 20, weight: 0.30 }
       ],
       antiTank: [
-        { enemyId: 'harvester', weakspotPartId: 'left_hip_joint', bodyPartId: 'left_hip_joint', shieldPartId: 'shield', distance: 40, weight: 0.65, weakspotAccessibility: 1.0 },
-        { enemyId: 'stingray',  weakspotPartId: 'main',           bodyPartId: 'main',                                   distance: 55, weight: 0.35, weakspotAccessibility: 1.0 }
+        { enemyId: 'harvester', weakspotPartId: 'left_hip_joint', bodyPartId: 'chassis', shieldPartId: 'shield', distance: 40, weight: 0.65, weakspotAccessibility: 1.0 },
+        { enemyId: 'stingray',  weakspotPartId: 'main',           bodyPartId: 'main',                            distance: 55, weight: 0.35, weakspotAccessibility: 1.0 }
       ]
     }
   };
@@ -192,6 +192,16 @@
     // Wide-spread multi-pellet buckshot shotguns lose effective hit density in 35~55m Automaton gunfights
     if (faction === 'automatons' && weapon.category === 'shotgun' && (proj.pellets || 1) >= 6 && distance >= 30) {
       rangePenalty *= (distance >= 40 ? 0.58 : 0.72);
+    }
+
+    // [BUG-025 fix] High-drag / low-velocity pistol-caliber weapons (SMGs & sidearms with drag>=0.9 or vel<=420)
+    // suffer ballistic spread & drop in 35~50m Automaton ranged gunfights (zero penalty on 15m Terminids/Illuminate!).
+    if (faction === 'automatons' && distance >= 35 && (weapon.category === 'smg' || weapon.slot === 'secondary')) {
+      const drag = proj.drag_coeff || 0;
+      const vel = proj.initial_velocity_ms || 0;
+      if (drag >= 0.9 || (vel > 0 && vel <= 420 && !weapon.explosion)) {
+        rangePenalty *= (distance >= 45 ? 0.72 : 0.80);
+      }
     }
 
     // Fast strafing jet (Stingray): slow unguided rockets/grenades are hard to lead compared to high-vel AP3/AP4 or guided AA
@@ -526,10 +536,12 @@
 
       const sWeak = scoreSingleTargetResult(weapon, enemy, weakRes, context.tier, context);
       const sBody = scoreSingleTargetResult(weapon, enemy, bodyRes, context.tier, context);
-      if (sBody > 0) frontalCoveredWeight += w;
-
       const samePart = t.weakspotPartId === t.bodyPartId;
       const access = t.weakspotAccessibility !== undefined ? t.weakspotAccessibility : 1.0;
+      // [BUG-027 fix]: frontal accessible weakspots (e.g. Harvester AV3 hip joint) grant partial frontal coverage to AP3 weapons
+      if (sBody > 0) frontalCoveredWeight += w;
+      else if (sWeak > 0 && access >= 0.85) frontalCoveredWeight += w * 0.55;
+
       const effAim = samePart ? aimWeight : clamp(aimWeight * access * weaponPrecisionMult, 0.03, 0.95);
       const blended = sWeak * effAim + sBody * (1 - effAim);
       weightedSum += blended * w;
@@ -714,12 +726,17 @@
 
     let score = 0;
     if (faction === 'terminids') {
-      // Terminids: multi-hole nests heavily reward high-ammo explosive sustain; low-ammo AT launchers penalized
-      const holeAmmoScale = ammoModel === 'infinite'
-        ? 0.62
-        : clamp(Math.log1p(totalAmmo) / Math.log1p(40), 0.15, 1.0) * (totalAmmo <= 8 ? 0.50 : 1.0);
-      const holePart = canCloseDoor ? (7.5 * holeAmmoScale) : 0;
-      const titanPart = (!isWasp && demo >= 40) ? (2.5 * (0.65 + 0.35 * sustainMult)) : 0;
+      // [BUG-030 fix] Unified objective scale for ALL bug-hole closers (no slot favoritism, no <=8 ammo cliff!):
+      // Total ammo smooth power curve × continuous hole-clearing reload tempo (mobile vs 4s stationary reload).
+      const ammoCurve = ammoModel === 'infinite'
+        ? 0.55
+        : clamp(Math.pow(totalAmmo / 36, 0.28), 0.25, 1.0);
+      let tempoMult = 1.0;
+      if (ammoModel === 'expendable') tempoMult = 0.80;
+      else if (weapon.stationary_reload && (weapon.mag_capacity || 1) <= 1) tempoMult = 0.76;
+      else if ((weapon.mag_capacity || 1) <= 1) tempoMult = 0.98;
+      const holePart = canCloseDoor ? (8.2 * ammoCurve * tempoMult) : 0;
+      const titanPart = (!isWasp && demo >= 40) ? (1.8 * (0.65 + 0.35 * sustainMult)) : 0;
       score = holePart + titanPart;
     } else if (faction === 'automatons') {
       // Automatons: long-range direct anti-fabricator launchers (Demo>=40, or AP5+Demo>=30 like Quasar/EAT/Commando/Spear)
@@ -750,23 +767,18 @@
   }
 
   /**
-   * Weapon Crowd Control (hard status CC + cadence-weighted physical stun/push).
-   * [BUG-013 fix]: physical stagger/push requires sustained firing frequency + ammo depth over a 6s window
-   * so slow 18s-cooldown AT cannons (Quasar) & 4-shot launchers (Spear, RR, GP-31) drop naturally to ~0.5–1.0.
+   * Weapon Crowd Control (coverage-aware status CC + cadence-weighted physical stun/push).
+   * [BUG-013 & BUG-026 fix]:
+   * - Status CC distinguishes wide crowd-control delivery (Spray fan > Arc chain > AoE cloud > rapid primary > 6-shot single-target pistol).
+   * - Physical stagger/push requires sustained firing frequency + ammo depth over a 6s window.
    */
   function computeWeaponCC(weapon) {
     const statuses = weapon.statuses || [];
+    const proj = weapon.projectile || {};
     const stun = weapon.stun || 0;
     const push = weapon.push || 0;
     let score = 0;
 
-    if (statuses.some(s => /Gas_Confusion|^Gas$/i.test(s))) score = Math.max(score, 8.2);
-    if (statuses.some(s => /Stun/i.test(s))) score = Math.max(score, 7.6);
-    if (statuses.some(s => /Fire_Panic|FlamerSlowed/i.test(s))) score = Math.max(score, 5.2);
-    if (weapon.projectile && weapon.projectile.damage_type === 'Arc') score = Math.max(score, 7.8);
-    if (weapon.explosion_arc) score = Math.max(score, 7.4);
-
-    // Physical stagger / push weighted by 6-second continuous fire cadence & total ammo depth
     const ammoModel = weapon.ammo_model || 'standard';
     const effMag = (weapon.id === 'sta_x3_w_a_s_p_launcher_m2') ? 1 : Math.max(1, weapon.mag_capacity || 1);
     const effCharge = weapon.charge_time_s || 0;
@@ -779,6 +791,33 @@
     const lockClosePen = LOCK_MEDIUM_PLUS_IDS.has(weapon.id) ? 0.35 : 1.0;
     const cadenceMult = clamp(Math.pow(shotsPer6s / 6.0, 0.72), 0.12, 1.0) * ammoDepth * lockClosePen;
 
+    const isSpray = proj.damage_type === 'Spray';
+    const isArc = proj.damage_type === 'Arc';
+    const hasExpArc = Boolean(weapon.explosion_arc);
+    const hasAoeCloud = Boolean(weapon.explosion && (weapon.explosion.outer_radius_m || 0) >= 4.0);
+
+    // 1. Gas / Confusion CC (tiered by AoE delivery!)
+    if (statuses.some(s => /Gas_Confusion|^Gas$/i.test(s))) {
+      if (isSpray) score = Math.max(score, 8.6);              // Wide continuous gas spray (TX-41 Sterilizer)
+      else if (hasAoeCloud) score = Math.max(score, 6.4);     // Single-shot gas cloud (S-11 Speargun)
+      else score = Math.max(score, effMag >= 15 ? 6.6 : 5.0); // Single-target gas dart pistol (P-35 Stim/Gas)
+    }
+    // 2. Stun / EMS CC (tiered by AoE / multi-target vs single-target!)
+    if (statuses.some(s => /Stun/i.test(s))) {
+      if (isArc) score = Math.max(score, weapon.slot === 'support' ? 8.0 : 7.6);
+      else if (hasExpArc) score = Math.max(score, 7.6);
+      else if (hasAoeCloud) score = Math.max(score, 7.2);
+      else {
+        const isLargeStun = statuses.some(s => /Stun Large/i.test(s));
+        const baseStun = effMag >= 12 ? (isLargeStun ? 7.2 : 6.7) : 5.0;
+        score = Math.max(score, baseStun);
+      }
+    }
+    if (statuses.some(s => /Fire_Panic|FlamerSlowed/i.test(s))) score = Math.max(score, 5.2);
+    if (isArc) score = Math.max(score, weapon.slot === 'support' ? 8.0 : 7.6);
+    if (hasExpArc) score = Math.max(score, 7.6);
+
+    // 3. Physical stagger / push weighted by 6-second continuous fire cadence & total ammo depth
     const physRaw = (stun * 0.085) + (push * 0.055);
     const physScore = clamp(physRaw, 0, 6.2) * cadenceMult;
     score = Math.max(score, physScore);
@@ -972,20 +1011,32 @@
       else routeAScore = clamp(7.4 * availMult, 0, 8.5);
     }
 
-    let demolition = isAiSentry ? 0 : (fs.demolition !== undefined ? fs.demolition : 0);
-    if (!isAiSentry && fs.demolition === undefined && !isNonLethal) {
+    // [BUG-024 fix] Support faction-specific demolition overrides AND realistic multi-hole coverage for Terminids!
+    const facDemo = (tagCfg.demolition_by_faction && tagCfg.demolition_by_faction[faction] !== undefined)
+      ? tagCfg.demolition_by_faction[faction]
+      : undefined;
+    let demolition = isAiSentry ? 0
+      : facDemo !== undefined ? facDemo
+      : (fs.demolition !== undefined ? fs.demolition : 0);
+
+    if (!isAiSentry && facDemo === undefined && fs.demolition === undefined && !isNonLethal) {
       if (faction === 'terminids') {
-        const hole = demo >= 20 ? 4.8 * availMult : 0;
-        const titan = demo >= 40 ? 4.2 * availMult : 0;
+        // Multi-hole nests require area saturation or multiple calls; a single 75~80s shell only closes 1 hole!
+        const isBarrage = bombs >= 8;
+        const isMultiEagle = st.category === 'eagle' && (uses || 1) >= 2 && rOut >= 6;
+        const hole = demo >= 20
+          ? (isBarrage ? 5.2 : isMultiEagle ? 4.8 : 2.3) * availMult
+          : 0;
+        const titan = demo >= 40 ? 1.8 * Math.min(1.05, availMult) : 0;
         demolition = hole + titan;
       } else if (faction === 'automatons') {
         const fab = demo >= 40 ? 6.5 * availMult : demo >= 30 ? 5.2 * availMult : 0;
-        const tower = demo >= 50 ? 3.2 * availMult : 0;
+        const tower = demo >= 50 ? 2.6 * Math.min(1.05, availMult) : 0;
         demolition = fab + tower;
       } else {
         demolition = isPierce ? routeAScore : (demo >= 30 ? 4.0 * availMult : 0);
       }
-    } else if (!isAiSentry && faction === 'illuminate' && isPierce && fs.demolition !== undefined) {
+    } else if (!isAiSentry && faction === 'illuminate' && isPierce && facDemo === undefined && fs.demolition !== undefined) {
       demolition = Math.max(fs.demolition, routeAScore);
     }
 
@@ -1556,24 +1607,25 @@
     if (archetypes.length === 0) archetypes.push('全能均衡萬金油');
 
     const gaps = [];
+    // [BUG-028 fix]: tighten gap threshold from 2.2 -> 1.8 so 2.0-point deficits (e.g. Terminids Chaff 5.5 vs 7.5) always warn!
     const gapMsg = (axId, lowMsg, refMsg) => {
       const v = axes[axId];
       const r = refAxes[axId] || 6.0;
       if (v < 4.5) gaps.push(lowMsg);
-      else if (r - v >= 2.2) gaps.push(`${refMsg}（目前 ${v} vs 陣營參考 ${r}）`);
+      else if (r - v >= 1.8) gaps.push(`${refMsg}（目前 ${v} vs 陣營參考 ${r}）`);
     };
-    gapMsg('chaff', '日常清雜偏弱：遇到大量小怪易浪費高階彈藥或大招', '清雜略低於此陣營高難需求');
+    gapMsg('chaff', '日常清雜偏弱：遇到大量小怪易浪費高階彈藥或大招', '清雜低於此陣營高難需求，小怪海壓力大');
     gapMsg('medium', '中甲火力斷層：面對重型破壞者／阿爾法指揮官／監督者／血肉暴徒會偏吃力', '中甲攻堅低於此陣營高難需求，密集精英戰易吃力');
-    gapMsg('antiTank', '反坦不足：缺乏穩定的 AP4/AP5 重甲處理手段，需靠隊友收頭大怪', '反坦略低於此陣營需求，重甲紮堆時易缺大招');
+    gapMsg('antiTank', '反坦不足：缺乏穩定的 AP4/AP5 重甲處理手段，需靠隊友收頭大怪', '反坦低於此陣營需求，重甲紮堆時易缺大招');
     gapMsg('waveClear', '危機洗地能力低：蟲洞噴發或空降潮快失控時缺少大範圍救場牌', '危機洗地偏低，場面失控時較難單人按住增援波');
     const demolitionMissing = axes.demolition === 0;
-    if (!demolitionMissing && (axes.demolition < 4.5 || (refAxes.demolition - axes.demolition >= 2.2))) {
+    if (!demolitionMissing && (axes.demolition < 4.5 || (refAxes.demolition - axes.demolition >= 1.8))) {
       gaps.push(faction === 'illuminate'
         ? `光能拆船效率偏低（${axes.demolition}）：建議補上穿盾直拆大招（如 500kg／軌道精準／鋁熱彈）或強化破盾＋Demo20 補門手段`
         : `拆巢／拆建築手段偏弱（${axes.demolition}）：掃據點與支線目標會較耗時`);
     }
     gapMsg('mobilityEscape', '機動與脫戰偏低：陣型崩潰時較難甩脫追兵，務必注意站位與掩體', '脫戰與機動低於此陣營參考，被包圍時較難抽身');
-    if (axes.survivability < 4.5 || (refAxes.survivability - axes.survivability >= 2.2)) {
+    if (axes.survivability < 4.5 || (refAxes.survivability - axes.survivability >= 1.8)) {
       const botArmorHint = armorWeight.id === 'light'
         ? '（機器人遠程流彈與爆炸極多，輕甲無盾容錯率極低）'
         : armorWeight.id === 'medium'
@@ -1603,7 +1655,7 @@
 
     const borderlineAxes = AXES
       .map(a => ({ id: a.id, label: a.label, val: axes[a.id], ref: refAxes[a.id] || 6.0, diff: (refAxes[a.id] || 6.0) - axes[a.id] }))
-      .filter(x => x.val >= 4.5 && x.diff >= 1.0 && x.diff < 2.2)
+      .filter(x => x.val >= 4.5 && x.diff >= 1.0 && x.diff < 1.8)
       .sort((a, b) => b.diff - a.diff);
 
     // Synthesize concrete 1~2 sentence playstyle rhythm tip from top axes + weakest relative axis

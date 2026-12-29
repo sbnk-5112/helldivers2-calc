@@ -104,7 +104,13 @@
                     "S-11 SPEARGUN":  "S-11 矛槍",
                     "AMW-20 APEX":  "AMW-20 巔峰",
                     "40-K MELTAGUN":  "40-K 熱熔槍",
-                    "di_2_shield_piercer":  "DI-2 破盾者"
+                    "di_2_shield_piercer":  "DI-2 破盾者",
+                    "las_22_shear_m1":  "LAS-22 剪刃（模式 1）",
+                    "p_33_missile_pistol_m1":  "P-33 飛彈手槍（模式 1）",
+                    "p_92_warrant_m2":  "P-92 逮捕令（模式 2）",
+                    "p_33_missile_pistol_m2":  "P-33 飛彈手槍（模式 2）",
+                    "las_22_shear_m2":  "LAS-22 剪刃（模式 2）",
+                    "p_92_warrant_m1":  "P-92 逮捕令（模式 1）"
                 },
     "throwables":  {
                        "G-12 HIGH EXPLOSIVE":  "G-12 高爆彈",

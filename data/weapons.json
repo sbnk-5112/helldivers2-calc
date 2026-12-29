@@ -2307,7 +2307,7 @@
                     },
                     {
                         "id":  "las_22_shear_m1",
-                        "name_zh":  "LAS-22 Shear（模式 1）",
+                        "name_zh":  "LAS-22 剪刃（模式 1）",
                         "name_en":  "LAS-22 Shear（模式 1）",
                         "wiki_title":  "LAS-22 Shear",
                         "category":  "energy",
@@ -2361,7 +2361,7 @@
                     },
                     {
                         "id":  "las_22_shear_m2",
-                        "name_zh":  "LAS-22 Shear（模式 2）",
+                        "name_zh":  "LAS-22 剪刃（模式 2）",
                         "name_en":  "LAS-22 Shear（模式 2）",
                         "wiki_title":  "LAS-22 Shear",
                         "category":  "energy",
@@ -3254,7 +3254,7 @@
                     },
                     {
                         "id":  "p_33_missile_pistol_m1",
-                        "name_zh":  "P-33 Missile Pistol（模式 1）",
+                        "name_zh":  "P-33 飛彈手槍（模式 1）",
                         "name_en":  "P-33 Missile Pistol（模式 1）",
                         "wiki_title":  "P-33 Missile Pistol",
                         "category":  "secondary",
@@ -3287,12 +3287,12 @@
                                            "standard_damage":  1000,
                                            "durable_damage":  1000,
                                            "ap":  5,
-                                           "initial_velocity_ms":  1,
+                                           "initial_velocity_ms":  80,
                                            "drag_coeff":  0,
                                            "size_mm":  12,
                                            "mass_g":  15,
                                            "damage_type":  "Ballistic",
-                                           "max_range_m":  3
+                                           "max_range_m":  150
                                        },
                         "explosion":  {
                                           "inner_damage":  300,
@@ -3309,7 +3309,7 @@
                     },
                     {
                         "id":  "p_33_missile_pistol_m2",
-                        "name_zh":  "P-33 Missile Pistol（模式 2）",
+                        "name_zh":  "P-33 飛彈手槍（模式 2）",
                         "name_en":  "P-33 Missile Pistol（模式 2）",
                         "wiki_title":  "P-33 Missile Pistol",
                         "category":  "secondary",
@@ -3342,12 +3342,12 @@
                                            "standard_damage":  1000,
                                            "durable_damage":  1000,
                                            "ap":  5,
-                                           "initial_velocity_ms":  1,
+                                           "initial_velocity_ms":  80,
                                            "drag_coeff":  0,
                                            "size_mm":  12,
                                            "mass_g":  15,
                                            "damage_type":  "Ballistic",
-                                           "max_range_m":  3
+                                           "max_range_m":  150
                                        },
                         "explosion":  null,
                         "explosion_arc":  null,
@@ -3670,7 +3670,7 @@
                     },
                     {
                         "id":  "p_92_warrant_m1",
-                        "name_zh":  "P-92 Warrant（模式 1）",
+                        "name_zh":  "P-92 逮捕令（模式 1）",
                         "name_en":  "P-92 Warrant（模式 1）",
                         "wiki_title":  "P-92 Warrant",
                         "category":  "secondary",
@@ -3717,7 +3717,7 @@
                     },
                     {
                         "id":  "p_92_warrant_m2",
-                        "name_zh":  "P-92 Warrant（模式 2）",
+                        "name_zh":  "P-92 逮捕令（模式 2）",
                         "name_en":  "P-92 Warrant（模式 2）",
                         "wiki_title":  "P-92 Warrant",
                         "category":  "secondary",

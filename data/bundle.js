@@ -2310,7 +2310,7 @@ window.HD2_DATA = {
                     },
                     {
                         "id":  "las_22_shear_m1",
-                        "name_zh":  "LAS-22 Shear（模式 1）",
+                        "name_zh":  "LAS-22 剪刃（模式 1）",
                         "name_en":  "LAS-22 Shear（模式 1）",
                         "wiki_title":  "LAS-22 Shear",
                         "category":  "energy",
@@ -2364,7 +2364,7 @@ window.HD2_DATA = {
                     },
                     {
                         "id":  "las_22_shear_m2",
-                        "name_zh":  "LAS-22 Shear（模式 2）",
+                        "name_zh":  "LAS-22 剪刃（模式 2）",
                         "name_en":  "LAS-22 Shear（模式 2）",
                         "wiki_title":  "LAS-22 Shear",
                         "category":  "energy",
@@ -3257,7 +3257,7 @@ window.HD2_DATA = {
                     },
                     {
                         "id":  "p_33_missile_pistol_m1",
-                        "name_zh":  "P-33 Missile Pistol（模式 1）",
+                        "name_zh":  "P-33 飛彈手槍（模式 1）",
                         "name_en":  "P-33 Missile Pistol（模式 1）",
                         "wiki_title":  "P-33 Missile Pistol",
                         "category":  "secondary",
@@ -3290,12 +3290,12 @@ window.HD2_DATA = {
                                            "standard_damage":  1000,
                                            "durable_damage":  1000,
                                            "ap":  5,
-                                           "initial_velocity_ms":  1,
+                                           "initial_velocity_ms":  80,
                                            "drag_coeff":  0,
                                            "size_mm":  12,
                                            "mass_g":  15,
                                            "damage_type":  "Ballistic",
-                                           "max_range_m":  3
+                                           "max_range_m":  150
                                        },
                         "explosion":  {
                                           "inner_damage":  300,
@@ -3312,7 +3312,7 @@ window.HD2_DATA = {
                     },
                     {
                         "id":  "p_33_missile_pistol_m2",
-                        "name_zh":  "P-33 Missile Pistol（模式 2）",
+                        "name_zh":  "P-33 飛彈手槍（模式 2）",
                         "name_en":  "P-33 Missile Pistol（模式 2）",
                         "wiki_title":  "P-33 Missile Pistol",
                         "category":  "secondary",
@@ -3345,12 +3345,12 @@ window.HD2_DATA = {
                                            "standard_damage":  1000,
                                            "durable_damage":  1000,
                                            "ap":  5,
-                                           "initial_velocity_ms":  1,
+                                           "initial_velocity_ms":  80,
                                            "drag_coeff":  0,
                                            "size_mm":  12,
                                            "mass_g":  15,
                                            "damage_type":  "Ballistic",
-                                           "max_range_m":  3
+                                           "max_range_m":  150
                                        },
                         "explosion":  null,
                         "explosion_arc":  null,
@@ -3673,7 +3673,7 @@ window.HD2_DATA = {
                     },
                     {
                         "id":  "p_92_warrant_m1",
-                        "name_zh":  "P-92 Warrant（模式 1）",
+                        "name_zh":  "P-92 逮捕令（模式 1）",
                         "name_en":  "P-92 Warrant（模式 1）",
                         "wiki_title":  "P-92 Warrant",
                         "category":  "secondary",
@@ -3720,7 +3720,7 @@ window.HD2_DATA = {
                     },
                     {
                         "id":  "p_92_warrant_m2",
-                        "name_zh":  "P-92 Warrant（模式 2）",
+                        "name_zh":  "P-92 逮捕令（模式 2）",
                         "name_en":  "P-92 Warrant（模式 2）",
                         "wiki_title":  "P-92 Warrant",
                         "category":  "secondary",
@@ -23690,18 +23690,20 @@ window.HD2_DATA = {
     },
     "eagle_gas_airstrike": {
       "tags": ["gas_confusion", "cc_zone", "area_denial"],
-      "functional_scores": { "chaff": 4.0, "medium": 3.0, "waveClear": 8.0, "cc": 9.0, "mobilityEscape": 3.5 },
-      "notes": "線狀大面積毒氣覆蓋，多次呼叫強效混亂封路。"
+      "functional_scores": { "chaff": 4.0, "medium": 3.0, "waveClear": 8.0, "cc": 9.0, "mobilityEscape": 3.5, "demolition": 2.5 },
+      "notes": "線狀大面積毒氣覆蓋，多次呼叫強效混亂封路（僅彈體直擊偶可拆洞）。"
     },
     "eagle_500kg_bomb": {
       "tags": ["pierce_shield_spawner", "burst_heavy", "demo_50_all"],
       "functional_scores": { "antiTank": 9.0, "waveClear": 8.2, "medium": 6.5 },
+      "demolition_by_faction": { "terminids": 7.1, "automatons": 8.6, "illuminate": 8.5 },
       "notes": "高爆發 2000 傷 AP7＋Demo 50，飛鷹升級後 2 發／輪；直擊可穿盾直拆曲速船與闊步蟲巨穴。"
     },
     "eagle_airstrike": {
       "tags": ["versatile_strike", "demo_40_line"],
       "functional_scores": { "chaff": 4.5, "medium": 7.5, "antiTank": 7.2, "waveClear": 7.8 },
-      "notes": "橫向 5 枚高爆彈萬金油，兼顧清中重甲、洗地與快速掃蕩據點。"
+      "demolition_by_faction": { "terminids": 7.4, "automatons": 8.8, "illuminate": 4.5 },
+      "notes": "橫向 5 枚高爆彈萬金油，兼顧清中重甲、洗地與快速掃蕩據點（單次可清 2～3 洞但仍需對角度與重整）。"
     },
     "eagle_cluster_bomb": {
       "tags": ["wave_specialist", "friendly_fire_risk"],
@@ -23715,17 +23717,19 @@ window.HD2_DATA = {
     },
     "eagle_strafing_run": {
       "tags": ["fast_call", "linear_clear", "shield_stripper"],
-      "functional_scores": { "chaff": 5.5, "medium": 7.2, "antiTank": 4.5, "waveClear": 7.5, "demolition": 6.5 },
-      "notes": "極快反應的 AP5 機砲掃射（升級後 5 發／輪），能瞬間破光能護盾、拆製造廠與清直線巡邏隊。"
+      "functional_scores": { "chaff": 5.5, "medium": 7.2, "antiTank": 4.5, "waveClear": 7.5 },
+      "demolition_by_faction": { "terminids": 2.5, "automatons": 7.2, "illuminate": 4.0 },
+      "notes": "極快反應的 AP5 機砲掃射（升級後 5 發／輪），能瞬間破光能護盾、遠距拆製造廠，但較難穩定清蟲洞。"
     },
     "eagle_110mm_rocket_pods": {
       "tags": ["auto_target_heavy"],
-      "functional_scores": { "antiTank": 7.8, "medium": 5.5, "waveClear": 2.0, "demolition": 5.5 },
-      "notes": "自動鎖定範圍內最大型重甲目標，對坦克／砲塔／製造廠穩定收頭。"
+      "functional_scores": { "antiTank": 7.8, "medium": 5.5, "waveClear": 2.0 },
+      "demolition_by_faction": { "terminids": 2.0, "automatons": 6.2, "illuminate": 3.0 },
+      "notes": "自動鎖定範圍內最大型重甲與機器人製造廠（不主動鎖定蟲洞）。"
     },
     "buzzard_napalm_barrage": {
       "tags": ["fire_dot", "area_denial", "wave_specialist"],
-      "functional_scores": { "waveClear": 9.0, "medium": 5.0, "antiTank": 2.5 },
+      "functional_scores": { "waveClear": 9.0, "medium": 5.0, "antiTank": 2.5, "demolition": 2.5 },
       "notes": "大範圍燃燒轟炸封鎖戰場。"
     },
     "buzzard_mini_nuke_strike": {
@@ -23765,18 +23769,21 @@ window.HD2_DATA = {
     },
     "orbital_380mm_he_barrage": {
       "tags": ["pierce_shield_spawner", "demo_50_all", "wave_specialist", "friendly_fire_risk"],
-      "functional_scores": { "antiTank": 8.2, "medium": 6.5, "waveClear": 7.5, "demolition": 9.5, "survivability": -0.5 },
-      "notes": "超大範圍 380mm 毀滅彈幕，落點較散清怪不如 120mm，核心價值在於大範圍轟平大型重甲據點／機器人堡壘與曲速船群。"
+      "functional_scores": { "antiTank": 8.2, "medium": 6.5, "waveClear": 7.5, "survivability": -0.5 },
+      "demolition_by_faction": { "terminids": 7.2, "automatons": 9.5, "illuminate": 8.2 },
+      "notes": "超大範圍 380mm 毀滅彈幕，落點較散炸蟲巢常漏洞，核心價值在於大範圍轟平機器人大型堡壘與曲速船群。"
     },
     "orbital_walking_barrage": {
       "tags": ["pierce_shield_spawner", "demo_50_all", "wave_specialist"],
-      "functional_scores": { "antiTank": 8.0, "medium": 7.0, "waveClear": 7.5, "demolition": 8.8 },
-      "notes": "推進式 380mm 彈幕，安全向前掃平據點與大型防線。"
+      "functional_scores": { "antiTank": 8.0, "medium": 7.0, "waveClear": 7.5 },
+      "demolition_by_faction": { "terminids": 6.8, "automatons": 8.8, "illuminate": 7.8 },
+      "notes": "推進式 380mm 彈幕，安全向前掃平機器人大型防線與據點。"
     },
     "orbital_laser": {
       "tags": ["pierce_shield_spawner", "demo_50_all", "auto_track", "wave_specialist"],
-      "functional_scores": { "chaff": 4.5, "medium": 8.0, "antiTank": 8.2, "waveClear": 8.5, "demolition": 7.5 },
-      "notes": "自動追敵 AP6 高溫光束，可清場兼掃平整個中型據點（含曲速船），限用 3 次。"
+      "functional_scores": { "chaff": 4.5, "medium": 8.0, "antiTank": 8.2, "waveClear": 8.5 },
+      "demolition_by_faction": { "terminids": 1.5, "automatons": 7.8, "illuminate": 7.5 },
+      "notes": "自動追敵 AP6 高溫光束，可清場兼掃平機器人基地與光能曲速船（不鎖定蟲洞），限用 3 次。"
     },
     "machine_gun_sentry": {
       "tags": ["sentry_decoy", "rear_guard", "fast_cd", "anti_air_light"],

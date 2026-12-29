@@ -407,20 +407,24 @@
       `);
     }
 
-    // Tactical Gaps / Tiered Verdict
+    // Tactical Gaps / Tiered Verdict ([BUG-028 fix]: never swallow borderlineAxes when gaps exist!)
+    const hasBorderline = Boolean(ts && ts.borderlineAxes && ts.borderlineAxes.length > 0);
+    const bListStr = hasBorderline
+      ? ts.borderlineAxes.map(b => `${b.label} ${b.val.toFixed(1)}（參考 ${b.ref}）`).join('、')
+      : '';
     if (ev.gaps.length > 0) {
       blocks.push(`
         <div class="m3-alert m3-alert-warn">
           <strong>📌 客觀缺口與隊友協作提醒：</strong>
           <ul>${ev.gaps.map(g => `<li>${g}</li>`).join('')}</ul>
+          ${hasBorderline ? `<div style="margin-top:6px; font-size:0.8rem; opacity:0.9;">💡 另留意（略低於陣營參考）：${bListStr}</div>` : ''}
         </div>
       `);
-    } else if (!d.demolitionMissing && ts && ts.tier === 'borderline' && ts.borderlineAxes.length > 0) {
-      const bList = ts.borderlineAxes.map(b => `${b.label} ${b.val.toFixed(1)}（參考 ${b.ref}）`).join('、');
+    } else if (!d.demolitionMissing && ts && ts.tier === 'borderline' && hasBorderline) {
       blocks.push(`
         <div class="m3-alert m3-alert-info">
           <strong>✅ 八維均達實戰門檻，無致命短板！</strong>
-          <div style="margin-top:4px;">惟 <strong>${bList}</strong> 略低於此陣營高難參考線，遇到對應高壓戰況時建議注意站位節奏或與隊友互補。</div>
+          <div style="margin-top:4px;">惟 <strong>${bListStr}</strong> 略低於此陣營高難參考線，遇到對應高壓戰況時建議注意站位節奏或與隊友互補。</div>
         </div>
       `);
     } else if (!d.demolitionMissing) {
