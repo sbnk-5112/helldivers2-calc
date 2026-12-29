@@ -749,6 +749,254 @@ input[type="range"] {
   border-bottom: 1px solid var(--border);
 }
 
+/* ==================== MODE 3: 8D RADAR LOADOUT ==================== */
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+}
+
+.m3-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.m3-env-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.m3-loadout-grid,
+.m3-strat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.m3-strat-grid {
+  margin-top: 12px;
+}
+
+.m3-slot-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.m3-slot-box label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--accent);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.m3-slot-preview {
+  height: 52px;
+  background: #0d1118;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  margin-bottom: 8px;
+}
+
+.m3-slot-preview.sm {
+  height: 44px;
+}
+
+.m3-slot-preview img {
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.m3-no-img {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.m3-mini-note {
+  margin-top: 6px;
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.m3-result-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.m3-radar-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.m3-radar-svg {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  display: block;
+}
+
+.m3-radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.leg-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.leg-gold { background: var(--accent); }
+.leg-ref  { background: transparent; border: 1.5px dashed #94a3b8; }
+.leg-cyan { background: #38bdf8; }
+
+.m3-summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m3-sum-block {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.m3-sum-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.m3-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m3-arch-pill {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(245, 197, 24, 0.5);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.m3-diag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+}
+
+.m3-alert {
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.84rem;
+}
+
+.m3-alert ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.m3-alert li {
+  margin-bottom: 3px;
+}
+
+.m3-alert-bad {
+  background: var(--bad-bg);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.m3-alert-warn {
+  background: var(--warn-bg);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fde68a;
+}
+
+.m3-alert-good {
+  background: var(--good-bg);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #a7f3d0;
+}
+
+.m3-breakdown-table tbody tr {
+  cursor: pointer;
+}
+
+.m3-breakdown-table tbody tr.row-active {
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.m3-breakdown-table tbody tr.row-active td:first-child {
+  box-shadow: inset 3px 0 0 #38bdf8;
+}
+
+.m3-details-summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 0.95rem;
+  user-select: none;
+}
+
+.m3-catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.m3-catalog-controls select,
+.m3-catalog-controls input {
+  width: auto;
+  min-width: 180px;
+  flex: 1;
+}
+
+@media (max-width: 960px) {
+  .m3-loadout-grid,
+  .m3-strat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .m3-result-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .m3-loadout-grid,
+  .m3-strat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 820px) {
   .grid-2-controls,
   .grid-2-results {

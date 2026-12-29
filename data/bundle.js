@@ -1142,7 +1142,7 @@ window.HD2_DATA = {
                     },
                     {
                         "id":  "di_2_shield_piercer",
-                        "name_zh":  "DI-2 Shield Piercer",
+                        "name_zh":  "DI-2 破盾者",
                         "name_en":  "DI-2 Shield Piercer",
                         "wiki_title":  "DI-2 Shield Piercer",
                         "category":  "support",
@@ -19789,7 +19789,7 @@ window.HD2_DATA = {
                            "name_en":  "BE-3 Hive",
                            "wiki_title":  "BE-3 Hive",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP4_Icon.png?2cca53",
+                           "image_url":  "https://helldivers.wiki.gg/images/BE-3_Hive_Throwable_Icon.png",
                            "start_count":  4,
                            "max_count":  4,
                            "supply_refill":  2,
@@ -19825,7 +19825,7 @@ window.HD2_DATA = {
                            "name_en":  "G-10 Incendiary",
                            "wiki_title":  "G-10 Incendiary",
                            "type":  "incendiary",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP3_Icon.png?646cda",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-10_Incendiary_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -19856,7 +19856,7 @@ window.HD2_DATA = {
                            "name_en":  "G-109 Urchin",
                            "wiki_title":  "G-109 Urchin",
                            "type":  "stun",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV6_Icon.png?4ced5a",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-109_Urchin_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -19887,7 +19887,7 @@ window.HD2_DATA = {
                            "name_en":  "K-2 Throwing Knife",
                            "wiki_title":  "K-2 Throwing Knife",
                            "type":  "ballistic",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV3_Icon.png?d283f3",
+                           "image_url":  "https://helldivers.wiki.gg/images/K-2_Throwing_Knife_Throwable_Render.png",
                            "start_count":  10,
                            "max_count":  20,
                            "supply_refill":  20,
@@ -19908,7 +19908,7 @@ window.HD2_DATA = {
                            "name_en":  "G-11 Caltrops",
                            "wiki_title":  "G-11 Caltrops",
                            "type":  "stun",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP3_Icon.png?646cda",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-11_Caltrops_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -19939,7 +19939,7 @@ window.HD2_DATA = {
                            "name_en":  "G-12 High Explosive",
                            "wiki_title":  "G-12 High Explosive",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP4_Icon.png?2cca53",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-12_High_Explosive_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -19970,7 +19970,7 @@ window.HD2_DATA = {
                            "name_en":  "G-123 Thermite",
                            "wiki_title":  "G-123 Thermite",
                            "type":  "anti_tank",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV7_Icon.png?6bfa27",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-123_Thermite_Throwable_Render.png",
                            "start_count":  2,
                            "max_count":  3,
                            "supply_refill":  2,
@@ -20002,7 +20002,7 @@ window.HD2_DATA = {
                            "name_en":  "G-13 Incendiary Impact",
                            "wiki_title":  "G-13 Incendiary Impact",
                            "type":  "incendiary",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV3_Icon.png?d283f3",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-13_Incendiary_Impact_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -20033,7 +20033,7 @@ window.HD2_DATA = {
                            "name_en":  "G-142 Pyrotech",
                            "wiki_title":  "G-142 Pyrotech",
                            "type":  "incendiary",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP7_Icon.png?8402a1",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-142_Pyrotech_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  6,
                            "supply_refill":  3,
@@ -20064,7 +20064,7 @@ window.HD2_DATA = {
                            "name_en":  "G-16 Impact",
                            "wiki_title":  "G-16 Impact",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV4_Icon.png?6d16b7",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-16_Impact_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -20095,7 +20095,7 @@ window.HD2_DATA = {
                            "name_en":  "G-23 Stun",
                            "wiki_title":  "G-23 Stun",
                            "type":  "stun",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV6_Icon.png?4ced5a",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-23_Stun_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -20126,7 +20126,7 @@ window.HD2_DATA = {
                            "name_en":  "G-3 Smoke",
                            "wiki_title":  "G-3 Smoke",
                            "type":  "smoke",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP-1_Icon.png?4e139f",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-3_Smoke_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -20147,7 +20147,7 @@ window.HD2_DATA = {
                            "name_en":  "G-31 Arc",
                            "wiki_title":  "G-31 Arc",
                            "type":  "stun",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP4_Icon.png?2cca53",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-31_ARC_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -20183,7 +20183,7 @@ window.HD2_DATA = {
                            "name_en":  "G-4 Gas",
                            "wiki_title":  "G-4 Gas",
                            "type":  "gas",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV6_Icon.png?4ced5a",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-4_Gas_Throwable_Render.png",
                            "start_count":  3,
                            "max_count":  4,
                            "supply_refill":  2,
@@ -20215,7 +20215,7 @@ window.HD2_DATA = {
                            "name_en":  "G-48 Giga Grenade",
                            "wiki_title":  "G-48 Giga Grenade",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP5_Icon.png?af3eb7",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-48_Giga_Grenade_Throwable_Render.png",
                            "start_count":  2,
                            "max_count":  2,
                            "supply_refill":  2,
@@ -20246,7 +20246,7 @@ window.HD2_DATA = {
                            "name_en":  "G-50 Seeker",
                            "wiki_title":  "G-50 Seeker",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV4_Icon.png?6d16b7",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-50_Seeker_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -20277,7 +20277,7 @@ window.HD2_DATA = {
                            "name_en":  "G-6 Frag",
                            "wiki_title":  "G-6 Frag",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AV3_Icon.png?d283f3",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-6_Frag_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  6,
                            "supply_refill":  4,
@@ -20313,7 +20313,7 @@ window.HD2_DATA = {
                            "name_en":  "G-60 ANTI-TANK Seeker",
                            "wiki_title":  "G-60 ANTI-TANK Seeker",
                            "type":  "anti_tank",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-60_Anti-Tank_Seeker_Throwable_Render.png",
                            "start_count":  2,
                            "max_count":  3,
                            "supply_refill":  2,
@@ -20344,7 +20344,7 @@ window.HD2_DATA = {
                            "name_en":  "G-7 Pineapple",
                            "wiki_title":  "G-7 Pineapple",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP3_Icon.png?646cda",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-7_Pineapple_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -20380,7 +20380,7 @@ window.HD2_DATA = {
                            "name_en":  "G-8 Immolation",
                            "wiki_title":  "G-8 Immolation",
                            "type":  "incendiary",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP0_Icon.png?1000ef",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-8_Immolation_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  6,
                            "supply_refill":  3,
@@ -20411,7 +20411,7 @@ window.HD2_DATA = {
                            "name_en":  "G-89 Smokescreen",
                            "wiki_title":  "G-89 Smokescreen",
                            "type":  "smoke",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP-1_Icon.png?4e139f",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-89_Smokescreen_Throwable_Render.png",
                            "start_count":  4,
                            "max_count":  5,
                            "supply_refill":  3,
@@ -20432,7 +20432,7 @@ window.HD2_DATA = {
                            "name_en":  "G/40-K Melta Mine",
                            "wiki_title":  "G/40-K Melta Mine",
                            "type":  "anti_tank",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP7_Icon.png?8402a1",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-40-K_Melta_Mine_Throwable_Render.png",
                            "start_count":  3,
                            "max_count":  4,
                            "supply_refill":  2,
@@ -20463,7 +20463,7 @@ window.HD2_DATA = {
                            "name_en":  "G/SH-39 Shield",
                            "wiki_title":  "G/SH-39 Shield",
                            "type":  "utility",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP-1_Icon.png?4e139f",
+                           "image_url":  "https://helldivers.wiki.gg/images/G-SH-39_Shield_Throwable_Render.png",
                            "start_count":  3,
                            "max_count":  4,
                            "supply_refill":  2,
@@ -20484,7 +20484,7 @@ window.HD2_DATA = {
                            "name_en":  "TED-63 Dynamite",
                            "wiki_title":  "TED-63 Dynamite",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP4_Icon.png?2cca53",
+                           "image_url":  "https://helldivers.wiki.gg/images/TED-63_Dynamite_Throwable_Render.png",
                            "start_count":  3,
                            "max_count":  4,
                            "supply_refill":  2,
@@ -20515,7 +20515,7 @@ window.HD2_DATA = {
                            "name_en":  "TM-1 Lure Mine",
                            "wiki_title":  "TM-1 Lure Mine",
                            "type":  "explosive",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP5_Icon.png?af3eb7",
+                           "image_url":  "https://helldivers.wiki.gg/images/TM-1_Lure_Mine_Throwable_Render.png",
                            "start_count":  3,
                            "max_count":  4,
                            "supply_refill":  2,
@@ -20977,11 +20977,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "buzzard_napalm_barrage",
-                           "name_zh":  "Buzzard Napalm Barrage",
+                           "name_zh":  "禿鷹凝固汽油彈幕",
                            "name_en":  "Buzzard Napalm Barrage",
                            "wiki_title":  "Buzzard Napalm Barrage",
                            "category":  "eagle",
-                           "image_url":  "https://helldivers.wiki.gg/images/Armor_AP7_Icon.png?8402a1",
+                           "image_url":  "https://helldivers.wiki.gg/images/Buzzard_Napalm_Barrage_Stratagem_Icon_Background.svg",
                            "cooldown_s":  45,
                            "rearm_cooldown_s":  120,
                            "uses":  2,
@@ -21008,11 +21008,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "buzzard_mini_nuke_strike",
-                           "name_zh":  "Buzzard Mini-nuke Strike",
+                           "name_zh":  "禿鷹迷你核彈打擊",
                            "name_en":  "Buzzard Mini-nuke Strike",
                            "wiki_title":  "Buzzard Mini-nuke Strike",
                            "category":  "eagle",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Buzzard_Mini-Nuke_Strike_Stratagem_Icon_Background.svg",
                            "cooldown_s":  45,
                            "rearm_cooldown_s":  120,
                            "uses":  1,
@@ -21038,7 +21038,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "stone_burner",
-                           "name_zh":  "Stone Burner",
+                           "name_zh":  "BOM-30 焚石者",
                            "name_en":  "Stone Burner",
                            "wiki_title":  "Stone Burner",
                            "category":  "support_weapon",
@@ -21404,7 +21404,7 @@ window.HD2_DATA = {
                            "name_en":  "Anti-personnel Minefield",
                            "wiki_title":  "Anti-personnel Minefield",
                            "category":  "sentry_defense",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Anti-Personnel_Minefield_Stratagem_Icon_Background.svg",
                            "cooldown_s":  120,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -21555,7 +21555,7 @@ window.HD2_DATA = {
                            "name_en":  "Anti-tank Emplacement",
                            "wiki_title":  "Anti-tank Emplacement",
                            "category":  "sentry_defense",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Anti-Tank_Emplacement_Stratagem_Icon_Background.svg",
                            "cooldown_s":  180,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -22093,11 +22093,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "de_escalator",
-                           "name_zh":  "De-escalator",
+                           "name_zh":  "GL-52 緩和使者",
                            "name_en":  "De-escalator",
                            "wiki_title":  "De-escalator",
                            "category":  "support_weapon",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/De-Escalator_Stratagem_Icon_Background.svg",
                            "cooldown_s":  480,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -22123,11 +22123,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "belt_fed_grenade_launcher",
-                           "name_zh":  "Belt-fed Grenade Launcher",
+                           "name_zh":  "GL-28 彈鏈式榴彈發射器",
                            "name_en":  "Belt-fed Grenade Launcher",
                            "wiki_title":  "Belt-fed Grenade Launcher",
                            "category":  "support_weapon",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Belt-Fed_Grenade_Launcher_Stratagem_Icon_Background.svg",
                            "cooldown_s":  480,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -22183,7 +22183,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "shield_piercer",
-                           "name_zh":  "Shield Piercer",
+                           "name_zh":  "DI-2 破盾者",
                            "name_en":  "Shield Piercer",
                            "wiki_title":  "Shield Piercer",
                            "category":  "support_weapon",
@@ -22213,7 +22213,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "speargun",
-                           "name_zh":  "Speargun",
+                           "name_zh":  "S-11 矛槍",
                            "name_en":  "Speargun",
                            "wiki_title":  "Speargun",
                            "category":  "support_weapon",
@@ -22243,7 +22243,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "recoilless_rifle",
-                           "name_zh":  "GR-8 無後座力砲",
+                           "name_zh":  "GR-8 無後座力步槍",
                            "name_en":  "Recoilless Rifle",
                            "wiki_title":  "Recoilless Rifle",
                            "category":  "support_weapon",
@@ -22273,7 +22273,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "laser_cannon",
-                           "name_zh":  "LAS-98 雷射加農砲",
+                           "name_zh":  "LAS-98 雷射大砲",
                            "name_en":  "Laser Cannon",
                            "wiki_title":  "Laser Cannon",
                            "category":  "support_weapon",
@@ -22303,7 +22303,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "quasar_cannon",
-                           "name_zh":  "LAS-99 類星體加農砲",
+                           "name_zh":  "LAS-99 類星體大砲",
                            "name_en":  "Quasar Cannon",
                            "wiki_title":  "Quasar Cannon",
                            "category":  "support_weapon",
@@ -22337,7 +22337,7 @@ window.HD2_DATA = {
                            "name_en":  "Anti-materiel Rifle",
                            "wiki_title":  "Anti-materiel Rifle",
                            "category":  "support_weapon",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Anti-Materiel_Rifle_Stratagem_Icon_Background.svg",
                            "cooldown_s":  480,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -22363,11 +22363,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "expendable_anti_tank",
-                           "name_zh":  "EAT-17 消耗性反坦克",
+                           "name_zh":  "EAT-17 反坦克消耗品",
                            "name_en":  "Expendable Anti-tank",
                            "wiki_title":  "Expendable Anti-tank",
                            "category":  "support_weapon",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Expendable_Anti-Tank_Stratagem_Icon_Background.svg",
                            "cooldown_s":  70,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -22393,11 +22393,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "expendable_napalm",
-                           "name_zh":  "Expendable Napalm",
+                           "name_zh":  "EAT-700 消耗型凝固汽油彈",
                            "name_en":  "Expendable Napalm",
                            "wiki_title":  "Expendable Napalm",
                            "category":  "support_weapon",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Expendable_Napalm_Stratagem_Icon_Background.svg",
                            "cooldown_s":  100,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -22423,7 +22423,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "leveller",
-                           "name_zh":  "Leveller",
+                           "name_zh":  "EAT-411 夷平者",
                            "name_en":  "Leveller",
                            "wiki_title":  "Leveller",
                            "category":  "support_weapon",
@@ -22453,7 +22453,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "commando",
-                           "name_zh":  "MLS-4X 突擊隊",
+                           "name_zh":  "MLS-4X 突擊兵",
                            "name_en":  "Commando",
                            "wiki_title":  "Commando",
                            "category":  "support_weapon",
@@ -22573,7 +22573,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "bullet_storm",
-                           "name_zh":  "Bullet Storm",
+                           "name_zh":  "MGX-42 子彈風暴",
                            "name_en":  "Bullet Storm",
                            "wiki_title":  "Bullet Storm",
                            "category":  "support_weapon",
@@ -22603,7 +22603,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "airburst_rocket_launcher",
-                           "name_zh":  "RL-77 空爆火箭筒",
+                           "name_zh":  "RL-77 空爆火箭發射器",
                            "name_en":  "Airburst Rocket Launcher",
                            "wiki_title":  "Airburst Rocket Launcher",
                            "category":  "support_weapon",
@@ -22633,7 +22633,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "c4_pack",
-                           "name_zh":  "C4 Pack",
+                           "name_zh":  "C4 炸藥包",
                            "name_en":  "C4 Pack",
                            "wiki_title":  "C4 Pack",
                            "category":  "backpack",
@@ -22663,7 +22663,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "solo_silo",
-                           "name_zh":  "Solo Silo",
+                           "name_zh":  "單人飛彈發射井",
                            "name_en":  "Solo Silo",
                            "wiki_title":  "Solo Silo",
                            "category":  "support_weapon",
@@ -22723,11 +22723,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "w_a_s_p_launcher",
-                           "name_zh":  "StA-X3 黃蜂發射器",
+                           "name_zh":  "StA-X3 W.A.S.P. 火箭發射器",
                            "name_en":  "W.A.S.P. Launcher",
                            "wiki_title":  "W.A.S.P. Launcher",
                            "category":  "support_weapon",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/W.A.S.P._Launcher_Stratagem_Icon_Background.svg",
                            "cooldown_s":  480,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -22813,7 +22813,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "one_true_flag",
-                           "name_zh":  "One True Flag",
+                           "name_zh":  "唯一真旗",
                            "name_en":  "One True Flag",
                            "wiki_title":  "One True Flag",
                            "category":  "support_weapon",
@@ -22843,7 +22843,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "defoliation_tool",
-                           "name_zh":  "Defoliation Tool",
+                           "name_zh":  "除葉工具",
                            "name_en":  "Defoliation Tool",
                            "wiki_title":  "Defoliation Tool",
                            "category":  "support_weapon",
@@ -22873,7 +22873,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "breaching_hammer",
-                           "name_zh":  "Breaching Hammer",
+                           "name_zh":  "破門戰錘",
                            "name_en":  "Breaching Hammer",
                            "wiki_title":  "Breaching Hammer",
                            "category":  "support_weapon",
@@ -22903,7 +22903,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "epoch",
-                           "name_zh":  "Epoch",
+                           "name_zh":  "PLAS-45 紀元",
                            "name_en":  "Epoch",
                            "wiki_title":  "Epoch",
                            "category":  "support_weapon",
@@ -22933,7 +22933,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "maxigun",
-                           "name_zh":  "Maxigun",
+                           "name_zh":  "M-1000 麥西極槍",
                            "name_en":  "Maxigun",
                            "wiki_title":  "Maxigun",
                            "category":  "support_weapon",
@@ -22963,7 +22963,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "cremator",
-                           "name_zh":  "Cremator",
+                           "name_zh":  "B/FLAM-80 火葬者",
                            "name_en":  "Cremator",
                            "wiki_title":  "Cremator",
                            "category":  "support_weapon",
@@ -22993,7 +22993,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "meltagun",
-                           "name_zh":  "Meltagun",
+                           "name_zh":  "40-K 熱熔槍",
                            "name_en":  "Meltagun",
                            "wiki_title":  "Meltagun",
                            "category":  "support_weapon",
@@ -23023,7 +23023,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "apex",
-                           "name_zh":  "Apex",
+                           "name_zh":  "AMW-20 巔峰",
                            "name_en":  "Apex",
                            "wiki_title":  "Apex",
                            "category":  "support_weapon",
@@ -23053,7 +23053,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "nova",
-                           "name_zh":  "Nova",
+                           "name_zh":  "LAS-44 新星",
                            "name_en":  "Nova",
                            "wiki_title":  "Nova",
                            "category":  "support_weapon",
@@ -23356,7 +23356,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "supply_frv",
-                           "name_zh":  "Supply FRV",
+                           "name_zh":  "補給型快速偵察車 (FRV)",
                            "name_en":  "Supply FRV",
                            "wiki_title":  "Supply FRV",
                            "category":  "vehicle",
@@ -23386,7 +23386,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "incinerator_frv",
-                           "name_zh":  "Incinerator FRV",
+                           "name_zh":  "焚燒型快速偵察車 (FRV)",
                            "name_en":  "Incinerator FRV",
                            "wiki_title":  "Incinerator FRV",
                            "category":  "vehicle",
@@ -23448,11 +23448,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "lumberer_exosuit",
-                           "name_zh":  "Lumberer Exosuit",
+                           "name_zh":  "伐木者機甲",
                            "name_en":  "Lumberer Exosuit",
                            "wiki_title":  "Lumberer Exosuit",
                            "category":  "vehicle",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Lumberer_Exosuit_Stratagem_Icon_Background.svg",
                            "cooldown_s":  420,
                            "rearm_cooldown_s":  null,
                            "uses":  3,
@@ -23480,11 +23480,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "breakthrough_exosuit",
-                           "name_zh":  "Breakthrough Exosuit",
+                           "name_zh":  "突破者機甲",
                            "name_en":  "Breakthrough Exosuit",
                            "wiki_title":  "Breakthrough Exosuit",
                            "category":  "vehicle",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Breakthrough_Exosuit_Stratagem_Icon_Background.svg",
                            "cooldown_s":  420,
                            "rearm_cooldown_s":  null,
                            "uses":  3,
@@ -23510,11 +23510,11 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "bastion_mk_xvi",
-                           "name_zh":  "Bastion MK XVI",
+                           "name_zh":  "堡壘 MK XVI 主戰坦克",
                            "name_en":  "Bastion MK XVI",
                            "wiki_title":  "Bastion MK XVI",
                            "category":  "vehicle",
-                           "image_url":  "",
+                           "image_url":  "https://helldivers.wiki.gg/images/Bastion_MK_XVI_Stratagem_Icon_Background.svg",
                            "cooldown_s":  780,
                            "rearm_cooldown_s":  null,
                            "uses":  null,
@@ -23540,7 +23540,7 @@ window.HD2_DATA = {
                        },
                        {
                            "id":  "maelstrom",
-                           "name_zh":  "Maelstrom",
+                           "name_zh":  "漩渦迫擊砲",
                            "name_en":  "Maelstrom",
                            "wiki_title":  "Maelstrom",
                            "category":  "support_weapon",
@@ -23700,17 +23700,17 @@ window.HD2_DATA = {
     },
     "eagle_airstrike": {
       "tags": ["versatile_strike", "demo_40_line"],
-      "functional_scores": { "chaff": 4.5, "medium": 7.5, "antiTank": 7.2, "waveClear": 8.5 },
+      "functional_scores": { "chaff": 4.5, "medium": 7.5, "antiTank": 7.2, "waveClear": 7.8 },
       "notes": "橫向 5 枚高爆彈萬金油，兼顧清中重甲、洗地與快速掃蕩據點。"
     },
     "eagle_cluster_bomb": {
       "tags": ["wave_specialist", "friendly_fire_risk"],
-      "functional_scores": { "chaff": 5.0, "medium": 5.5, "antiTank": 1.0, "waveClear": 9.6, "demolition": 1.5, "survivability": -0.5 },
-      "notes": "超大面積集束子彈幕（升級後 5 發／輪），危機時刻清空整波輕中甲海天花板。"
+      "functional_scores": { "chaff": 5.0, "medium": 5.0, "antiTank": 1.0, "waveClear": 8.2, "demolition": 1.5, "survivability": -0.5 },
+      "notes": "大面積集束子彈幕（升級後 5 發／輪），瞬清眼前大片輕中雜極強，但無持續封鎖且中甲偏弱。"
     },
     "eagle_napalm_airstrike": {
       "tags": ["fire_dot", "area_denial", "wave_specialist"],
-      "functional_scores": { "chaff": 4.5, "medium": 5.5, "antiTank": 2.0, "waveClear": 9.0, "demolition": 2.5 },
+      "functional_scores": { "chaff": 4.5, "medium": 5.5, "antiTank": 2.0, "waveClear": 8.4, "demolition": 2.5 },
       "notes": "橫向火牆持續封鎖增援點與蟲潮，清場兼阻斷追兵。"
     },
     "eagle_strafing_run": {
@@ -23740,42 +23740,42 @@ window.HD2_DATA = {
     },
     "orbital_railcannon_strike": {
       "tags": ["auto_target_heavy"],
-      "functional_scores": { "antiTank": 8.8, "waveClear": 1.0, "demolition": 4.5 },
-      "notes": "無腦鎖定單體重甲必殺，冷卻偏長但救命穩定度極高。"
+      "functional_scores": { "chaff": 0, "medium": 1.5, "antiTank": 8.6, "waveClear": 1.0, "demolition": 2.0 },
+      "notes": "無腦鎖定單體重甲必殺，冷卻長（180s）僅用於救急單點重甲，不作日常中甲或拆巢主力。"
     },
     "orbital_gatling_barrage": {
       "tags": ["fast_cd", "area_denial", "shield_stripper"],
-      "functional_scores": { "chaff": 5.0, "medium": 7.0, "antiTank": 4.5, "waveClear": 8.2, "demolition": 3.5 },
+      "functional_scores": { "chaff": 5.0, "medium": 7.0, "antiTank": 4.5, "waveClear": 7.6, "demolition": 3.5 },
       "notes": "70 秒超短冷卻 AP5 連續轟炸，專門壓住蟲穴噴發口與打破光能護盾。"
     },
     "orbital_airburst_strike": {
       "tags": ["fast_cd", "wave_specialist"],
-      "functional_scores": { "chaff": 5.0, "medium": 6.5, "antiTank": 2.0, "waveClear": 8.8, "demolition": 2.0 },
+      "functional_scores": { "chaff": 5.0, "medium": 6.5, "antiTank": 2.0, "waveClear": 8.3, "demolition": 2.0 },
       "notes": "90 秒四輪空爆破片覆蓋，專門清空蟲洞噴發與空降小怪潮。"
     },
     "orbital_napalm_barrage": {
       "tags": ["fire_dot", "area_denial", "wave_specialist"],
       "functional_scores": { "chaff": 4.5, "medium": 6.5, "antiTank": 3.0, "waveClear": 10.0, "demolition": 2.5 },
-      "notes": "全遊戲最頂級危機洗地救場大招，把整片失控蟲潮／增援海直接按死在火海裡。"
+      "notes": "全遊戲最頂級危機洗地救場大招，持續 30 秒把整片失控蟲潮／增援海直接按死在火海裡。"
     },
     "orbital_120mm_he_barrage": {
       "tags": ["pierce_shield_spawner", "demo_50_all", "wave_specialist"],
-      "functional_scores": { "antiTank": 7.5, "medium": 7.5, "waveClear": 8.8 },
-      "notes": "密集 120mm 高爆彈幕，壓制中型據點與整波重裝增援極佳。"
+      "functional_scores": { "antiTank": 7.5, "medium": 7.5, "waveClear": 8.4 },
+      "notes": "密集 120mm 高爆彈幕（180s 短冷卻），落點集中，壓制增援波的洗地穩定度勝過 380mm。"
     },
     "orbital_380mm_he_barrage": {
       "tags": ["pierce_shield_spawner", "demo_50_all", "wave_specialist", "friendly_fire_risk"],
-      "functional_scores": { "antiTank": 8.5, "medium": 7.5, "waveClear": 9.2, "survivability": -0.5 },
-      "notes": "超大範圍 380mm 毀滅彈幕，單顆拆大型重甲巢穴／飛船群與壓制大型增援。"
+      "functional_scores": { "antiTank": 8.2, "medium": 6.5, "waveClear": 7.5, "demolition": 9.5, "survivability": -0.5 },
+      "notes": "超大範圍 380mm 毀滅彈幕，落點較散清怪不如 120mm，核心價值在於大範圍轟平大型重甲據點／機器人堡壘與曲速船群。"
     },
     "orbital_walking_barrage": {
       "tags": ["pierce_shield_spawner", "demo_50_all", "wave_specialist"],
-      "functional_scores": { "antiTank": 8.0, "medium": 7.5, "waveClear": 8.8 },
+      "functional_scores": { "antiTank": 8.0, "medium": 7.0, "waveClear": 7.5, "demolition": 8.8 },
       "notes": "推進式 380mm 彈幕，安全向前掃平據點與大型防線。"
     },
     "orbital_laser": {
       "tags": ["pierce_shield_spawner", "demo_50_all", "auto_track", "wave_specialist"],
-      "functional_scores": { "chaff": 4.5, "medium": 8.0, "antiTank": 8.2, "waveClear": 8.8, "demolition": 7.5 },
+      "functional_scores": { "chaff": 4.5, "medium": 8.0, "antiTank": 8.2, "waveClear": 8.5, "demolition": 7.5 },
       "notes": "自動追敵 AP6 高溫光束，可清場兼掃平整個中型據點（含曲速船），限用 3 次。"
     },
     "machine_gun_sentry": {
@@ -23790,13 +23790,13 @@ window.HD2_DATA = {
     },
     "autocannon_sentry": {
       "tags": ["sentry_decoy", "rear_guard", "heavy_stagger", "anti_air"],
-      "functional_scores": { "chaff": 3.5, "medium": 8.5, "antiTank": 8.5, "waveClear": 6.5, "cc": 5.0, "mobilityEscape": 1.5, "survivability": 2.0 },
-      "notes": "AP5 遠程火力支援與重型硬直打斷，兼顧反中重甲、防空與斷後。"
+      "functional_scores": { "chaff": 3.0, "medium": 7.2, "antiTank": 7.4, "waveClear": 4.8, "cc": 4.5, "mobilityEscape": 1.2, "survivability": 2.0 },
+      "notes": "AP5 遠程火力支援與重型硬直打斷，兼顧反中重甲、防空與斷後（AI 哨戒不主動拆巢）。"
     },
     "rocket_sentry": {
       "tags": ["sentry_decoy", "rear_guard", "anti_heavy", "anti_air"],
-      "functional_scores": { "chaff": 3.0, "medium": 7.5, "antiTank": 8.8, "waveClear": 6.0, "cc": 4.0, "mobilityEscape": 1.5, "survivability": 2.0 },
-      "notes": "長射程反重甲與打砲艇／魟艦王牌哨戒，穩定拉開戰線。"
+      "functional_scores": { "chaff": 2.0, "medium": 5.8, "antiTank": 7.2, "waveClear": 3.5, "cc": 3.0, "mobilityEscape": 1.2, "survivability": 2.0 },
+      "notes": "長射程反重甲與打砲艇／魟艦哨戒，易被貼臉拆毀且目標由 AI 決定（不主動拆巢）。"
     },
     "ems_mortar_sentry": {
       "tags": ["ems_lock", "cc_zone", "rear_guard", "safe_friendly"],
@@ -23943,42 +23943,42 @@ window.HD2_DATA = {
     },
     "g_4_gas": {
       "tags": ["gas_confusion", "cc_zone", "demo_30"],
-      "functional_scores": { "cc": 8.5, "waveClear": 6.0, "mobilityEscape": 3.0 },
-      "notes": "兼具控場、封路與拆蟲穴／製造廠（Demo 30）的全能神雷。"
+      "functional_scores": { "cc": 6.5, "waveClear": 3.8, "mobilityEscape": 2.2 },
+      "notes": "兼具局部控場、延緩追兵與拆蟲穴／製造廠（Demo 30）的萬用手榴彈（受限 4 顆攜帶量）。"
     },
     "g_23_stun": {
       "tags": ["ems_lock", "cc_zone"],
-      "functional_scores": { "cc": 8.5, "mobilityEscape": 3.0 },
-      "notes": "瞬爆大範圍暈眩（可定住巨型者／衝鋒蟲），救命與精準爆頭利器。"
+      "functional_scores": { "cc": 6.4, "mobilityEscape": 2.2 },
+      "notes": "瞬爆局部暈眩（可定住巨型者／衝鋒蟲），救命與精準爆頭利器（受限攜帶量）。"
     },
     "g_109_urchin": {
       "tags": ["ems_lock", "cc_single_heavy"],
-      "functional_scores": { "cc": 7.8, "mobilityEscape": 2.0 },
+      "functional_scores": { "cc": 6.0, "mobilityEscape": 1.6 },
       "notes": "黏附式持續脈衝電擊定身重型單位。"
     },
     "g_31_arc": {
       "tags": ["cc_arc", "area_denial"],
-      "functional_scores": { "cc": 7.8, "waveClear": 5.5, "mobilityEscape": 2.0 },
+      "functional_scores": { "cc": 6.2, "waveClear": 3.6, "mobilityEscape": 1.6 },
       "notes": "多次彈跳放電控場手榴彈。"
     },
     "g_123_thermite": {
       "tags": ["anti_tank_dot", "pierce_shield_spawner", "demo_30_fab"],
-      "functional_scores": { "antiTank": 8.2, "medium": 5.5 },
-      "notes": "黏附重甲燃燒爆破（AP7 2000 傷），一顆可單殺衝鋒蟲／巨型者，並可穿盾燒爆光能曲速船與機器人製造廠。"
+      "functional_scores": { "antiTank": 8.0, "medium": 2.0, "waveClear": 0.8 },
+      "notes": "黏附重甲燃燒爆破（AP7 2000 傷，延遲 6 秒），單體反衝鋒蟲／巨型者並可穿盾燒爆曲速船與製造廠（不適合清群洗地）。"
     },
     "g_40_k_melta_mine": {
       "tags": ["anti_tank_burst", "pierce_shield_spawner", "demo_40"],
-      "functional_scores": { "antiTank": 8.2, "waveClear": 6.0 },
+      "functional_scores": { "antiTank": 8.0, "medium": 3.5, "waveClear": 3.8 },
       "notes": "高威 AP7 Demo 40 熱熔地雷，兼具反重甲與穿盾爆破據點能力。"
     },
     "g_60_anti_tank_seeker": {
       "tags": ["anti_tank_seeker", "anti_air"],
-      "functional_scores": { "antiTank": 7.8, "medium": 6.5, "waveClear": 5.5 },
+      "functional_scores": { "antiTank": 7.6, "medium": 4.2, "waveClear": 3.4 },
       "notes": "自動追敵反坦克無人機手榴彈，可打重甲與低空目標。"
     },
     "g_50_seeker": {
       "tags": ["seeker", "anti_air_light"],
-      "functional_scores": { "medium": 6.0, "chaff": 5.0, "waveClear": 5.0 },
+      "functional_scores": { "medium": 4.2, "chaff": 3.5, "waveClear": 3.2 },
       "notes": "自動鎖定追蹤目標的高爆無人機手榴彈。"
     },
     "g_sh_39_shield": {

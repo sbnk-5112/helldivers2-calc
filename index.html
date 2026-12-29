@@ -25,6 +25,9 @@
         <button class="tab-btn" data-mode="mode2" role="tab" aria-selected="false">
           模式 2：多武器對比（2~4 把）
         </button>
+        <button class="tab-btn" data-mode="mode3" role="tab" aria-selected="false">
+          模式 3：配裝八維雷達圖
+        </button>
       </nav>
     </div>
   </header>
@@ -270,6 +273,194 @@
         </div>
       </div>
     </section>
+
+    <!-- ==================== MODE 3: LOADOUT 8D RADAR ==================== -->
+    <section id="mode3-panel" class="mode-panel">
+      <!-- Environment & Presets -->
+      <div class="card">
+        <div class="card-header-flex allparts-header">
+          <div>
+            <h2 class="card-title">1. 戰局條件與快速範本</h2>
+            <p class="hint" style="margin:2px 0 0;">不做無意義總分排名，而是透過八維雷達輪廓一眼看穿這套配裝擅長怎麼打、以及實戰缺口。</p>
+          </div>
+          <div class="m3-presets" id="m3-presets">
+            <button type="button" class="btn-secondary btn-xs" data-preset="guerrilla">範本：輕甲游擊拆巢</button>
+            <button type="button" class="btn-secondary btn-xs" data-preset="tank_flame">範本：重甲火噴坦控</button>
+            <button type="button" class="btn-secondary btn-xs" data-preset="bot_at">範本：反坦萬金油</button>
+            <button type="button" class="btn-secondary btn-xs" data-preset="illum_ship">範本：光能破盾拆船</button>
+          </div>
+        </div>
+        <div class="m3-env-grid">
+          <div class="form-row">
+            <label for="m3-faction">目標陣營</label>
+            <select id="m3-faction">
+              <option value="terminids">蟲族（Terminids）</option>
+              <option value="automatons">機器人（Automatons）</option>
+              <option value="illuminate">光能者（Illuminate）</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="m3-aim">槍法命中檔位（弱點權重）</label>
+            <select id="m3-aim">
+              <option value="practical">一般實戰（45% 弱點 ＋ 55% 常規）</option>
+              <option value="sharpshooter">神射手（80% 弱點 ＋ 20% 常規）</option>
+              <option value="spray">潑水容錯（15% 弱點 ＋ 85% 常規）</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="m3-ship">艦船升級狀態</label>
+            <select id="m3-ship">
+              <option value="max">滿級艦船（飛鷹+1／優良打包法／CD-10%／哨戒+50%）</option>
+              <option value="basic">新手白板（無艦船升級）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loadout Picker -->
+      <div class="card">
+        <h2 class="card-title">2. 自訂出擊配裝</h2>
+        <div class="m3-loadout-grid">
+          <div class="m3-slot-box">
+            <label for="m3-primary">主武器</label>
+            <div class="m3-slot-preview" id="m3-primary-img"></div>
+            <select id="m3-primary"></select>
+          </div>
+          <div class="m3-slot-box">
+            <label for="m3-secondary">副武器</label>
+            <div class="m3-slot-preview" id="m3-secondary-img"></div>
+            <select id="m3-secondary"></select>
+          </div>
+          <div class="m3-slot-box">
+            <label for="m3-throwable">手榴彈／投擲物</label>
+            <div class="m3-slot-preview" id="m3-throwable-img"></div>
+            <select id="m3-throwable"></select>
+          </div>
+          <div class="m3-slot-box">
+            <label for="m3-armor-weight">護甲輕重 & 被動詞條</label>
+            <select id="m3-armor-weight" style="margin-bottom:8px;"></select>
+            <select id="m3-armor-passive"></select>
+            <div id="m3-armor-desc" class="m3-mini-note"></div>
+          </div>
+        </div>
+
+        <div class="m3-strat-grid">
+          <div class="m3-slot-box">
+            <label for="m3-strat-0">戰略配備 #1</label>
+            <div class="m3-slot-preview sm" id="m3-strat-0-img"></div>
+            <select id="m3-strat-0" data-strat-idx="0"></select>
+          </div>
+          <div class="m3-slot-box">
+            <label for="m3-strat-1">戰略配備 #2</label>
+            <div class="m3-slot-preview sm" id="m3-strat-1-img"></div>
+            <select id="m3-strat-1" data-strat-idx="1"></select>
+          </div>
+          <div class="m3-slot-box">
+            <label for="m3-strat-2">戰略配備 #3</label>
+            <div class="m3-slot-preview sm" id="m3-strat-2-img"></div>
+            <select id="m3-strat-2" data-strat-idx="2"></select>
+          </div>
+          <div class="m3-slot-box">
+            <label for="m3-strat-3">戰略配備 #4</label>
+            <div class="m3-slot-preview sm" id="m3-strat-3-img"></div>
+            <select id="m3-strat-3" data-strat-idx="3"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Radar + Tactical Summary -->
+      <div class="m3-result-grid">
+        <div class="card m3-radar-card">
+          <div class="card-header-flex allparts-header">
+            <h2 class="card-title">3. 八維戰術雷達輪廓</h2>
+            <label class="checkbox-label" style="font-size:0.82rem;">
+              <input type="checkbox" id="m3-show-ref" checked />
+              顯示陣營參考輪廓
+            </label>
+          </div>
+          <div id="m3-radar-wrap" class="m3-radar-wrap"></div>
+          <div id="m3-radar-legend" class="m3-radar-legend"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">4. 打法定位、診斷與缺口提醒</h2>
+          <div id="m3-summary-body" class="m3-summary-body"></div>
+        </div>
+      </div>
+
+      <!-- Equipped Breakdown Table -->
+      <div class="card">
+        <div class="card-header-flex allparts-header">
+          <div>
+            <h2 class="card-title">5. 各裝備八維貢獻明細</h2>
+            <p class="hint" style="margin:2px 0 0;">點擊任一裝備列，即可在上方雷達圖用青色疊加顯示「這件裝備單獨撐起哪幾個角」（再點一次取消）。</p>
+          </div>
+          <button type="button" id="m3-clear-overlay" class="btn-secondary btn-xs hidden">取消單件疊加</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table m3-breakdown-table" id="m3-breakdown-table">
+            <thead>
+              <tr>
+                <th>欄位／裝備</th>
+                <th>清雜</th>
+                <th>中甲</th>
+                <th>反坦</th>
+                <th>洗地</th>
+                <th>拆巢</th>
+                <th>控場</th>
+                <th>機動脫戰</th>
+                <th>生存</th>
+                <th>機制與備註</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Full Catalog Quick Explorer for live tuning -->
+      <div class="card">
+        <details id="m3-catalog-details">
+          <summary class="m3-details-summary">🔍 展開全庫單件八維速查表（方便邊測試邊檢視／校準所有裝備分數）</summary>
+          <div class="m3-catalog-controls">
+            <select id="m3-cat-kind">
+              <option value="weapons">武器（主／副／支援）</option>
+              <option value="stratagems">戰略配備（全 99 項）</option>
+              <option value="throwables">手榴彈／投擲物（25 項）</option>
+            </select>
+            <select id="m3-cat-sort">
+              <option value="chaff">依 清雜 排序</option>
+              <option value="medium">依 中甲／精英 排序</option>
+              <option value="antiTank">依 反坦 排序</option>
+              <option value="waveClear">依 洗地 排序</option>
+              <option value="demolition">依 拆巢 排序</option>
+              <option value="cc">依 控場 排序</option>
+              <option value="mobilityEscape">依 機動／脫戰 排序</option>
+              <option value="survivability">依 生存 排序</option>
+            </select>
+            <input type="search" id="m3-cat-search" placeholder="篩選裝備名稱..." />
+          </div>
+          <div class="table-wrap" style="max-height: 460px; overflow-y: auto;">
+            <table class="data-table" id="m3-catalog-table">
+              <thead>
+                <tr>
+                  <th>裝備</th>
+                  <th>清雜</th>
+                  <th>中甲</th>
+                  <th>反坦</th>
+                  <th>洗地</th>
+                  <th>拆巢</th>
+                  <th>控場</th>
+                  <th>機動脫戰</th>
+                  <th>生存</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -278,6 +469,8 @@
 
   <script src="data/bundle.js"></script>
   <script src="js/calculator.js"></script>
+  <script src="js/rating_engine.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/loadout_ui.js"></script>
 </body>
 </html>

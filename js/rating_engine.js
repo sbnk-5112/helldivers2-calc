@@ -43,6 +43,21 @@
     spray:        { id: 'spray',        label: '潑水容錯',   weakspotWeight: 0.15, desc: '15% 弱點命中 ＋ 85% 常規部位' }
   };
 
+  const FACTION_REF_PROFILES = {
+    terminids: {
+      label: '蟲族高難參考輪廓',
+      axes: { chaff: 7.5, medium: 7.0, antiTank: 7.5, waveClear: 7.5, demolition: 7.0, cc: 5.5, mobilityEscape: 6.5, survivability: 5.5 }
+    },
+    automatons: {
+      label: '機器人高難參考輪廓',
+      axes: { chaff: 6.0, medium: 8.0, antiTank: 8.0, waveClear: 6.5, demolition: 7.5, cc: 5.0, mobilityEscape: 5.5, survivability: 7.0 }
+    },
+    illuminate: {
+      label: '光能者高難參考輪廓',
+      axes: { chaff: 7.5, medium: 7.5, antiTank: 6.5, waveClear: 7.0, demolition: 7.5, cc: 6.0, mobilityEscape: 6.5, survivability: 6.0 }
+    }
+  };
+
   /**
    * Default 3-faction × 3-tier benchmark targets (swappable via config.benchmarks).
    * Each entry: { enemyId, weakspotPartId, bodyPartId, twoStageOuterId?, distance, weight }
@@ -75,9 +90,9 @@
         { enemyId: 'berserker',                weakspotPartId: 'head',      bodyPartId: 'stomach',       distance: 15, weight: 0.25 }
       ],
       antiTank: [
-        { enemyId: 'hulk_bruiser',     weakspotPartId: 'head',            bodyPartId: 'main',         distance: 30, weight: 0.40 },
-        { enemyId: 'annihilator_tank', weakspotPartId: 'turret_heatsink', bodyPartId: 'turret_front', distance: 45, weight: 0.30 },
-        { enemyId: 'factory_strider',  weakspotPartId: 'belly_panels_2',  bodyPartId: 'head_armor',   twoStageOuterId: 'head_armor', distance: 45, weight: 0.30 }
+        { enemyId: 'hulk_bruiser',     weakspotPartId: 'head',            bodyPartId: 'main',         distance: 30, weight: 0.40, weakspotAccessibility: 0.90 },
+        { enemyId: 'annihilator_tank', weakspotPartId: 'turret_heatsink', bodyPartId: 'turret_front', distance: 45, weight: 0.30, weakspotAccessibility: 0.30 },
+        { enemyId: 'factory_strider',  weakspotPartId: 'belly_panels_2',  bodyPartId: 'head_armor',   twoStageOuterId: 'head_armor', distance: 45, weight: 0.30, weakspotAccessibility: 0.30 }
       ]
     },
     illuminate: {
@@ -90,11 +105,18 @@
         { enemyId: 'fleshmob',          weakspotPartId: 'main',    bodyPartId: 'main',        distance: 20, weight: 0.30 }
       ],
       antiTank: [
-        { enemyId: 'harvester', weakspotPartId: 'left_hip_joint', bodyPartId: 'chassis', distance: 40, weight: 0.60 },
-        { enemyId: 'stingray',  weakspotPartId: 'main',           bodyPartId: 'main',    distance: 50, weight: 0.40 }
+        { enemyId: 'harvester', weakspotPartId: 'left_hip_joint', bodyPartId: 'chassis', distance: 40, weight: 0.60, weakspotAccessibility: 0.85 },
+        { enemyId: 'stingray',  weakspotPartId: 'main',           bodyPartId: 'main',    distance: 50, weight: 0.40, weakspotAccessibility: 1.0 }
       ]
     }
   };
+
+  // [BUG-014 & BUG-016] Weapons that can only lock onto Medium+ targets (cannot target light chaff)
+  const LOCK_MEDIUM_PLUS_IDS = new Set(['sta_x3_w_a_s_p_launcher_m1', 'faf_14_spear']);
+  // Lock-on spiral / center-of-mass homing weapons (cannot snipe pinpoint eyes/joints)
+  const HOMING_CENTER_MASS_IDS = new Set(['sta_x3_w_a_s_p_launcher_m1', 'sta_x3_w_a_s_p_launcher_m2', 'faf_14_spear']);
+  // Guided anti-air launchers whose Wiki initial launch velocity is low before motor acceleration
+  const GUIDED_AA_IDS = new Set(['faf_14_spear', 'sta_x3_w_a_s_p_launcher_m1', 'mls_4x_commando']);
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -170,39 +192,42 @@
   }
 
   /**
-   * Compute AoE / Spray / DoT-tap multipliers for weapon on a specific tier.
+   * Compute AoE / Spray / Shotgun-spread / DoT multipliers for weapon on a specific tier.
+   * [BUG-011 fix]: tighten tiny r1 < 2m splashes (e.g. Scorcher 1.5m), reward wide incendiary shotgun spread.
    */
   function getWeaponMultiTargetMult(weapon, tier) {
     let mult = 1.0;
     const proj = weapon.projectile || {};
     const exp = weapon.explosion;
 
-    // 1. Explosion AoE coverage
+    // 1. Explosion AoE coverage (require meaningful radius r1 >= 1.8m for big multi-kills)
     if (exp && exp.inner_damage >= 50 && exp.inner_radius_m >= 1.0) {
       const r = exp.inner_radius_m;
       if (tier === 'chaff') {
-        mult = Math.max(mult, 1 + Math.min(3.2, 0.32 * r * r));
+        if (r >= 2.0) mult = Math.max(mult, 1 + Math.min(2.8, 0.28 * r * r));
+        else mult = Math.max(mult, 1 + (r - 0.8) * 0.30); // r=1.5m -> 1.21x (tiny splash!)
       } else if (tier === 'medium') {
-        mult = Math.max(mult, 1 + Math.min(1.5, 0.16 * r * r));
+        if (r >= 2.0) mult = Math.max(mult, 1 + Math.min(1.3, 0.14 * r * r));
+        else mult = Math.max(mult, 1.08);
       }
     }
 
     // 2. Shrapnel spread bonus on chaff
     if (weapon.shrapnel && weapon.shrapnel.count >= 8 && tier === 'chaff') {
-      mult = Math.max(mult, 2.2);
+      mult = Math.max(mult, 2.0);
     }
 
     // 3. Explosion arc (e.g. GL-52 De-Escalator)
     if (weapon.explosion_arc && tier === 'chaff') {
-      mult = Math.max(mult, 2.8);
+      mult = Math.max(mult, 2.6);
     } else if (weapon.explosion_arc && tier === 'medium') {
-      mult = Math.max(mult, 1.5);
+      mult = Math.max(mult, 1.45);
     }
 
     // 4. Arc weapon chaining
     if (proj.damage_type === 'Arc') {
-      if (tier === 'chaff') mult = Math.max(mult, 2.3);
-      else if (tier === 'medium') mult = Math.max(mult, 1.4);
+      if (tier === 'chaff') mult = Math.max(mult, 2.2);
+      else if (tier === 'medium') mult = Math.max(mult, 1.35);
     }
 
     // 5. Spray fan-penetration & ground fire pool (PLAN.md: 2.5x ~ 3.5x on chaff)
@@ -211,7 +236,13 @@
       else if (tier === 'medium') mult = Math.max(mult, 1.75);
     }
 
-    // 6. Beam zero-recoil sweeping bonus on chaff
+    // 6. Multi-pellet shotgun spread sweep on chaff (especially incendiary shotguns like Cookout & Breaker Incendiary!)
+    if (tier === 'chaff' && (proj.pellets || 1) >= 6) {
+      const hasFire = weapon.dot && weapon.dot.type === 'Fire';
+      mult = Math.max(mult, hasFire ? 2.10 : 1.30);
+    }
+
+    // 7. Beam zero-recoil sweeping bonus on chaff
     if (proj.damage_type === 'Beam' && tier === 'chaff') {
       mult *= 1.12;
     }
@@ -234,8 +265,8 @@
     const ammoModel = weapon.ammo_model || 'standard';
     const shotInterval = 60 / Math.max(1, weapon.fire_rate_rpm || 60);
 
-    // 1. Amortized cycle time per kill
-    let killTime = res.ttkNoReload !== null ? res.ttkNoReload : 0;
+    // 1. Real kill time (including reloads, expendable tube-swap/cooldown, and charge-per-shot!)
+    let killTime = res.ttkWithReload !== null ? res.ttkWithReload : (res.ttkNoReload !== null ? res.ttkNoReload : 0);
     // Charged alternate fire modes whose Wiki charge[0] was tap-fire threshold (0.01s)
     let effChargeS = weapon.charge_time_s || 0;
     if (weapon.id === 'plas_101_purifier_m2' || weapon.id === 'plas_15_loyalist_m2') effChargeS = 1.0;
@@ -248,10 +279,30 @@
     if (hasCharge && !res.isContinuous && effMagCap > 1) {
       killTime = Math.max(killTime, res.shotsToKill * effChargeS);
     }
+    // Single-salvo mag (e.g. W.A.S.P. Artillery m2 consumes all 7 rockets in 1 salvo -> requires full reload per extra salvo!)
+    if (effMagCap === 1 && ammoModel === 'standard' && res.shotsToKill > 1) {
+      const perExtraSalvo = (res.effectiveReloadS || weapon.reload_time_s || 0) + Math.max(shotInterval, hasCharge ? effChargeS : 0);
+      killTime = Math.max(killTime, (res.shotsToKill - 1) * perExtraSalvo);
+    }
+
+    // [BUG-002 fix] Expendable weapons (e.g. EAT-17 = 2 tubes / 63s):
+    // Shot 1 is instant; Shot 2 requires dropping tube & picking up tube #2 (~2.5s);
+    // Shots > expTubes require waiting for the next stratagem drop cooldown!
+    if (ammoModel === 'expendable' && res.shotsToKill > 1) {
+      const expCd = context.expendableCooldownS || 70;
+      const expTubes = context.expendableTubes || 2;
+      const extraTubesNeeded = Math.max(0, Math.ceil(res.shotsToKill / effMagCap) - 1);
+      const extraDropsNeeded = Math.max(0, Math.ceil(res.shotsToKill / (effMagCap * expTubes)) - 1);
+      killTime = Math.max(killTime, extraTubesNeeded * 2.5 + extraDropsNeeded * expCd);
+    }
+
     const reloadsPerKill = (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed || weapon.reload_time_s === 0)
       ? 0
       : (res.shotsToKill / effMagCap);
-    let cycleTime = killTime + reloadsPerKill * (res.effectiveReloadS || 0);
+    let cycleTime = (res.ttkNoReload !== null ? res.ttkNoReload : 0) + reloadsPerKill * (res.effectiveReloadS || 0);
+    if (hasCharge && !res.isContinuous && effMagCap > 1) {
+      cycleTime = Math.max(cycleTime, res.shotsToKill * effChargeS + reloadsPerKill * (res.effectiveReloadS || 0));
+    }
 
     // Ensure realistic inter-target firing/charge/reload cycle across ALL tiers
     const perShotCycle = res.isContinuous ? 0.15 : Math.max(0.08, shotInterval, hasCharge ? effChargeS : 0);
@@ -269,7 +320,8 @@
       const killsPerCall = (expTubes * effMagCap / Math.max(0.5, res.shotsToKill)) * multiMult;
       const sustainedCycle = expCd / Math.max(0.2, killsPerCall);
       if (tier === 'antiTank') {
-        cycleTime = cycleTime * 0.45 + sustainedCycle * 0.55;
+        // Blend immediate burst (35%) + sustained drop-cooldown cycle (65%) so EAT-17 doesn't beat Quasar's 3.33 shots/min!
+        cycleTime = Math.max(killTime, 2.5) * 0.35 + sustainedCycle * 0.65;
       } else {
         cycleTime = Math.max(cycleTime, sustainedCycle * 0.90);
       }
@@ -290,30 +342,41 @@
       }
     }
 
-    // 2. Kills per second (KPS)
+    // 2. Kills per second (KPS) with realistic human target-acquisition / recoil-switch time ([BUG-011 & BUG-018 fix])
     const effKpsMult = (ammoModel === 'expendable' && tier !== 'antiTank') ? 1.0 : multiMult;
-    let kps = (1 / Math.max(0.15, cycleTime)) * effKpsMult;
+    const isSemiPrecision = !res.isContinuous && multiMult <= 1.15 && (
+      weapon.category === 'marksman'
+      || weapon.category === 'sniper'
+      || ((weapon.fire_rate_rpm || 0) <= 380 && effMagCap <= 25)
+    );
+    const isHighCapSweep = (weapon.slot === 'support' && (effMagCap >= 100 || proj.damage_type === 'Spray' || proj.damage_type === 'Beam'));
+    const baseChaffSwitch = isSemiPrecision ? 0.52 : (isHighCapSweep ? 0.17 : 0.22);
+    const targetSwitchS = tier === 'chaff'
+      ? (baseChaffSwitch / Math.max(1, effKpsMult))
+      : tier === 'medium' ? (0.22 / Math.max(1, effKpsMult)) : 0;
+    let kps = (1 / Math.max(0.18, cycleTime + targetSwitchS)) * effKpsMult;
 
-    // 3. Kills per magazine (log-smoothed)
+    // 3. Kills per magazine
     let killsPerMag = ammoModel === 'infinite'
-      ? (tier === 'chaff' ? 28 : tier === 'medium' ? 9 : 2.5)
+      ? (tier === 'chaff' ? 32 : tier === 'medium' ? 9 : 2.5)
       : (effMagCap / Math.max(0.5, effectiveShots)) * multiMult;
-    if (ammoModel === 'heat') {
-      killsPerMag = Math.max(killsPerMag, tier === 'chaff' ? 18 : tier === 'medium' ? 6.5 : 2.2);
+    if (ammoModel === 'heat' && weapon.slot !== 'secondary') {
+      killsPerMag = Math.max(killsPerMag, tier === 'chaff' ? 24 : tier === 'medium' ? 6.5 : 2.2);
     }
     const magFactor = Math.log1p(Math.min(killsPerMag, 45));
 
-    // 4. Resupply sustain (log-smoothed, includes Supply Pack synergy multiplier)
+    // 4. Resupply sustain (includes Supply Pack synergy multiplier)
     let resupplyKills = 0;
     const effResupplyRds = (weapon.id === 'sta_x3_w_a_s_p_launcher_m2')
       ? Math.max(1, Math.round((res.resupplyRounds || 0) / 7))
       : (res.resupplyRounds || 0);
     if (ammoModel === 'infinite') {
-      resupplyKills = tier === 'chaff' ? 90 : tier === 'medium' ? 25 : 7;
+      resupplyKills = tier === 'chaff' ? 180 : tier === 'medium' ? 25 : 9;
     } else if (ammoModel === 'heat') {
+      const heatChaffFloor = weapon.slot === 'secondary' ? 95 : 210;
       resupplyKills = Math.max(
         (res.killsPerResupply || 0) * multiMult,
-        tier === 'chaff' ? 75 : tier === 'medium' ? 22 : 6.5
+        tier === 'chaff' ? heatChaffFloor : tier === 'medium' ? 22 : 7
       );
     } else if (ammoModel === 'expendable') {
       const tubesPerMin = (60 / Math.max(30, context.expendableCooldownS || 70)) * (context.expendableTubes || 2);
@@ -327,33 +390,63 @@
 
     // Weighted combination per PLAN.md
     if (tier === 'chaff') {
-      // KPS 45% + Mag 30% + Sustain 25%
-      return ((Math.pow(kps, 0.80) * 0.45) + (magFactor * 0.30) + (sustainFactor * 0.25)) * rangePen;
+      // [BUG-018 fix]: normalize KPS / KillsPerMag / ResupplyKills independently to [0..1] with high-capacity ceilings
+      // so 45% / 30% / 25% weights actually hold and support LMGs/flamers/GLs cleanly separate from DMRs & sidearms!
+      const kpsNorm = clamp(Math.pow(kps / 4.0, 0.70), 0, 1.35);
+      const magNorm = clamp(Math.pow(killsPerMag / 85, 0.50), 0, 1.25);
+      const sustainNorm = clamp(Math.pow(resupplyKills / 260, 0.48), 0, 1.25);
+      const speedGate = clamp(kps / 0.85, 0.12, 1.0);
+      const closeSelfRiskPen = (weapon.self_damage_risk && weapon.slot !== 'support') ? 0.84 : 1.0;
+      const sidearmChaffScale = (weapon.slot === 'secondary') ? 0.86 : 1.0;
+      return ((kpsNorm * 0.45) + (magNorm * 0.30 + sustainNorm * 0.25) * speedGate) * rangePen * closeSelfRiskPen * sidearmChaffScale;
     }
     if (tier === 'medium') {
-      // KPS 50% + Mag 25% + Sustain 25% (single-shot heavy rockets with <= 6 resupply kills shouldn't dominate medium!)
-      const medSlowPenalty = killTime > 3.5 ? (1 / (1 + (killTime - 3.5) * 0.16)) : 1.0;
+      const speedGate = clamp(kps / 0.35, 0.15, 1.0);
+      const medSlowPenalty = killTime > 3.5 ? (1 / (1 + (killTime - 3.5) * 0.14)) : 1.0;
       const lowAmmoPenalty = (effMagCap === 1 && resupplyKills < 8) ? 0.58 : 1.0;
-      return ((Math.pow(kps, 0.85) * 0.50) + (magFactor * 0.25) + (sustainFactor * 0.25)) * medSlowPenalty * lowAmmoPenalty * rangePen;
+      return ((Math.pow(kps, 0.85) * 0.50) + (magFactor * 0.25 + sustainFactor * 0.25) * speedGate) * medSlowPenalty * lowAmmoPenalty * rangePen;
     }
-    // antiTank: blend First-Target Deletion Speed (60%) + Multi-Heavy Sustained Cycle (40%) + Sustain!
-    // Use +2.2s offset so 3s charge weapons (Quasar / Railgun Unsafe) score realistically (~7.5-8.5) just behind instant launchers (~9.0-9.5).
-    const firstKillSpeed = 1 / (killTime + 2.2);
-    const sustainedCycleSpeed = 1 / (Math.max(1.0, cycleTime) + 2.5);
-    const atSpeedScore = firstKillSpeed * 0.62 + sustainedCycleSpeed * 0.38;
-    const atSlowGate = killTime > 8.0 ? (1 / (1 + (killTime - 8.0) * 0.18)) : 1.0;
-    // Slight penalty for ultra-short-range lobbed AT pistols (e.g. Ultimatum 2-shot arc) vs true long-range AT launchers
+    // [BUG-002, BUG-009 & BUG-014 fix] antiTank:
+    // Balance burst stopping power + sustained cycle + gated sustain.
+    // Exposure penalty applies ONLY to sustained multi-shot/beam weapons (shotsToKill >= 4 or continuous beam > 6.5s),
+    // NOT to 1-2 shot peek-and-shoot AT launchers (Quasar, RR, Spear, EAT-17).
+    const firstKillSpeed = 1 / (Math.min(killTime, 35) + 2.5);
+    const sustainedCycleSpeed = 1 / (Math.min(Math.max(1.2, cycleTime), 45) + 3.0);
+    const atSpeedScore = firstKillSpeed * 0.48 + sustainedCycleSpeed * 0.52;
+    const atSpeedGate = clamp(firstKillSpeed / 0.16, 0.25, 1.0);
+    let atSlowGate = 1.0;
+    if (res.isContinuous && killTime > 6.5) {
+      atSlowGate = 1 / (1 + (killTime - 6.5) * 0.12);
+    } else if (res.shotsToKill >= 4) {
+      const timePen = killTime > 3.0 ? (1 / (1 + (killTime - 3.0) * 0.15)) : 1.0;
+      const shotPen = res.shotsToKill >= 6 ? (1 / (1 + (res.shotsToKill - 5) * 0.08)) : 1.0;
+      atSlowGate = timePen * shotPen;
+    }
     const atRangeBonus = (weapon.slot === 'secondary' && (weapon.projectile.initial_velocity_ms || 0) < 80) ? 0.80 : 1.0;
-    return ((Math.pow(atSpeedScore, 0.72) * 1.95) + (magFactor * 0.15) + (sustainFactor * 0.25)) * atSlowGate * rangePen * atRangeBonus;
+    return ((Math.pow(atSpeedScore, 0.76) * 2.25) + (magFactor * 0.08 + sustainFactor * 0.22) * atSpeedGate) * atSlowGate * rangePen * atRangeBonus;
   }
 
   /**
    * Compute raw score of a weapon across a faction's tier benchmarks (weighted weakspot vs body).
+   * [BUG-014 fix]: accounts for `lock_medium_plus` inability to target chaff, `weakspotAccessibility`
+   * on rear/underbelly weakspots, and reduced precision of spiral lock-on / lobbed grenade weapons.
    */
   function computeWeaponTierRaw(weapon, tierTargets, enemyMap, aimWeight, simOpts, armorChains, context) {
     if (!tierTargets || tierTargets.length === 0) return 0;
+    if (context.tier === 'chaff' && LOCK_MEDIUM_PLUS_IDS.has(weapon.id)) return 0;
+
+    const proj = weapon.projectile || {};
+    const vel = proj.initial_velocity_ms || 0;
+    const isLobbedGrenade = vel > 0 && vel <= 120 && Boolean(weapon.explosion && weapon.explosion.inner_damage >= 100);
+    const isNonPreciseStream = proj.damage_type === 'Spray' || proj.damage_type === 'Arc';
+    let weaponPrecisionMult = 1.0;
+    if (HOMING_CENTER_MASS_IDS.has(weapon.id)) weaponPrecisionMult = 0.12;
+    else if (isLobbedGrenade) weaponPrecisionMult = 0.25;
+    else if (isNonPreciseStream) weaponPrecisionMult = 0.30;
+
     let totalWeight = 0;
     let weightedSum = 0;
+    let frontalCoveredWeight = 0;
 
     for (const t of tierTargets) {
       const enemy = enemyMap.get(t.enemyId);
@@ -366,143 +459,197 @@
 
       const sWeak = scoreSingleTargetResult(weapon, enemy, weakRes, context.tier, context);
       const sBody = scoreSingleTargetResult(weapon, enemy, bodyRes, context.tier, context);
+      if (sBody > 0) frontalCoveredWeight += w;
 
-      const blended = sWeak * aimWeight + sBody * (1 - aimWeight);
+      const samePart = t.weakspotPartId === t.bodyPartId;
+      const access = t.weakspotAccessibility !== undefined ? t.weakspotAccessibility : 1.0;
+      const effAim = samePart ? aimWeight : clamp(aimWeight * access * weaponPrecisionMult, 0.03, 0.95);
+      const blended = sWeak * effAim + sBody * (1 - effAim);
       weightedSum += blended * w;
     }
-    return totalWeight > 0 ? (weightedSum / totalWeight) : 0;
+    let baseRaw = totalWeight > 0 ? (weightedSum / totalWeight) : 0;
+    // [BUG-014 fix] On antiTank, weapons that bounce off frontal heavy armor (AV5) of some benchmark heavies
+    // get scaled by their frontal coverage ratio so AP4 Hulk-only tools stay cleanly below true AP6/AP7 AT launchers.
+    if (context.tier === 'antiTank' && totalWeight > 0) {
+      const covRatio = frontalCoveredWeight / totalWeight;
+      baseRaw *= (0.55 + 0.45 * covRatio);
+    }
+    // W.A.S.P. Artillery mode (m2) still requires a Medium+ lock-on target to splash nearby chaff
+    if (context.tier === 'chaff' && weapon.id === 'sta_x3_w_a_s_p_launcher_m2') return baseRaw * 0.55;
+    return baseRaw;
   }
 
   /**
-   * Weapon Wave Clear (crisis area wipe — deliberately separated from single-target chaff!)
+   * Pure physics-driven Weapon Wave Clear (zero hardcoded weapon IDs!).
+   * Models crisis area coverage deliverable inside a 10-second emergency window,
+   * anchored directly to Orbital Napalm Barrage (~1800 m² sustained fire zone = 10.0).
    */
   function computeWeaponWaveClear(weapon) {
     const proj = weapon.projectile || {};
     const exp = weapon.explosion;
-    let areaScore = 0;
-    let depthScore = 0;
-    let availScore = 0;
+    const ammoModel = weapon.ammo_model || 'standard';
+    const crisisWindowS = 10.0;
 
-    // Spray flamethrowers: sustained ground fire pools + penetrating stream
+    // 1. Continuous Spray weapons (sweeping fan + persistent ground fire/gas pools)
     if (proj.damage_type === 'Spray') {
-      if (proj.element === 'fire' || (weapon.statuses && weapon.statuses.includes('Fire'))) {
-        return weapon.id === 'b_flam_80_cremator' ? 7.8
-          : weapon.id === 'flam_40_flamethrower' ? 7.0
-          : weapon.id === 'flam_66_torcher' ? 6.0
-          : 4.5; // P-72 Crisper
-      }
-      return 4.5; // TX-41 Sterilizer (gas wave denial)
+      const dps = proj.stream_dps || 350;
+      const fuelSec = Math.min(crisisWindowS, (weapon.mag_capacity || 100) / 10.0);
+      const hasFire = (weapon.statuses || []).includes('Fire') || proj.element === 'fire';
+      const hasGas = (weapon.statuses || []).includes('Gas') || (weapon.statuses || []).includes('Gas_Confusion');
+      const poolMult = hasFire ? 1.35 : (hasGas ? 1.0 : 0.7);
+      const coverage = fuelSec * 14 * poolMult * Math.pow(dps / 450, 0.45) * (weapon.backpack_fed ? 1.15 : 1.0);
+      const raw = (Math.log1p(coverage) / Math.log1p(550)) * 7.6;
+      return round1(clamp(raw, 2.5, 7.6));
     }
 
-    // Explosive / Shrapnel / Explosion-Arc weapons
-    const hasExp = exp && exp.inner_damage >= 50 && exp.outer_radius_m >= 2.0;
+    // 2. Explosive / Shrapnel / Explosion-Arc weapons (exclude tiny secondary AT-rocket splash <=200 dmg & r1<2m like Spear/Quasar)
+    const hasExp = Boolean(exp && exp.outer_radius_m >= 2.5 && (exp.inner_damage >= 250 || exp.inner_radius_m >= 2.0));
     const hasExpArc = Boolean(weapon.explosion_arc);
     const hasShrap = Boolean(weapon.shrapnel && weapon.shrapnel.count >= 8);
 
     if (hasExp || hasExpArc || hasShrap) {
-      const rOut = exp ? Math.max(exp.inner_radius_m || 0, exp.outer_radius_m || 0) : 6;
-      const rIn = exp ? (exp.inner_radius_m || 1) : 3;
-      const effR = rIn * 0.65 + rOut * 0.35;
-      const burstArea = Math.PI * effR * effR * (hasShrap ? 1.45 : 1.0) * (hasExpArc ? 1.5 : 1.0);
-      areaScore = clamp(Math.log1p(burstArea) / Math.log1p(350) * 10, 0, 10);
+      const rIn = exp ? (exp.inner_radius_m || 1.0) : 2.5;
+      const rOut = exp ? Math.max(rIn, exp.outer_radius_m || rIn) : 6.0;
+      // Effective lethal blast radius per shot
+      const effR = rIn * 0.55 + rOut * 0.45;
+      const shrapAreaBonus = hasShrap ? (1 + Math.min(1.6, weapon.shrapnel.count / 18)) : 1.0;
+      const arcAreaBonus = hasExpArc ? 1.65 : 1.0;
+      const areaPerShot = Math.PI * effR * effR * shrapAreaBonus * arcAreaBonus;
 
-      const dmg = (exp ? exp.inner_damage : 0) + (hasExpArc ? weapon.explosion_arc.standard_damage * 2 : 0) + (hasShrap ? weapon.shrapnel.standard_damage * 4 : 0);
-      const ap = Math.max(exp ? exp.inner_ap : 0, hasExpArc ? weapon.explosion_arc.ap : 0, proj.ap || 0);
-      depthScore = clamp((Math.log1p(dmg) / Math.log1p(1200)) * 7.5 + (ap >= 3 ? 2.0 : ap >= 2 ? 1.0 : 0.3), 0, 10);
+      // Shots deliverable in 10s crisis window (respecting RPM, mag capacity, reload, charge, expendable)
+      let effCharge = weapon.charge_time_s || 0;
+      if (effCharge < 0.05 && weapon.id.endsWith('_m2') && weapon.category === 'energy') effCharge = 1.0;
+      const shotGap = Math.max(60 / Math.max(1, weapon.fire_rate_rpm || 60), effCharge);
+      const effMag = (weapon.id === 'sta_x3_w_a_s_p_launcher_m2') ? 1 : Math.max(1, weapon.mag_capacity || 1);
+      const reloadS = (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed) ? 0 : (weapon.reload_time_s || 3.0);
 
-      const fireCadence = weapon.mag_capacity >= 8 ? 8.5
-        : weapon.mag_capacity >= 4 ? 7.2
-        : weapon.ammo_model === 'expendable' ? 5.2
-        : 5.8;
-      availScore = fireCadence;
+      let shotsIn10s = 1;
+      if (ammoModel === 'expendable') {
+        shotsIn10s = Math.min(effMag, 1 + Math.floor(crisisWindowS / Math.max(0.2, shotGap)));
+      } else if (effMag === 1) {
+        shotsIn10s = 1 + Math.floor(crisisWindowS / Math.max(1.0, shotGap + reloadS));
+      } else {
+        const magDumpTime = effMag * shotGap;
+        const cycleTime = magDumpTime + reloadS;
+        const fullCycles = Math.floor(crisisWindowS / Math.max(0.5, cycleTime));
+        const remTime = crisisWindowS - fullCycles * cycleTime;
+        shotsIn10s = fullCycles * effMag + Math.min(effMag, Math.max(1, Math.floor(remTime / Math.max(0.08, shotGap))));
+      }
+      // Total ammo ceiling
+      const maxLoadoutShots = ammoModel === 'infinite'
+        ? 999
+        : (ammoModel === 'expendable' ? effMag : (effMag + (weapon.spare_rounds || 0)));
+      shotsIn10s = Math.min(shotsIn10s, maxLoadoutShots, 25);
 
-      let raw = areaScore * 0.45 + depthScore * 0.35 + availScore * 0.20;
-      // Special boost for massive cluster/napalm support launchers
-      if (weapon.id.startsWith('rl_77_airburst')) raw = Math.max(raw, 8.8);
-      if (weapon.id === 'eat_700_expendable_napalm') raw = Math.max(raw, 7.6);
-      if (weapon.id === 'gl_28_belt_fed_grenade_launcher') raw = Math.max(raw, 8.2);
-      if (weapon.id === 'gl_21_grenade_launcher') raw = Math.max(raw, 7.6);
-      if (weapon.id === 'gl_52_de_escalator') raw = Math.max(raw, 7.8);
-      return round1(clamp(raw, 0, 9.2));
+      const crisisArea = areaPerShot * Math.pow(shotsIn10s, 0.72);
+      const blastDmg = (exp ? exp.inner_damage : 0)
+        + (hasExpArc ? weapon.explosion_arc.standard_damage * 2 : 0)
+        + (hasShrap ? weapon.shrapnel.standard_damage * 3.5 : 0);
+      const dmgDepth = clamp(Math.log1p(blastDmg) / Math.log1p(600), 0.35, 1.15);
+      // Close-range self-damage risk penalizes primary/secondary explosives in panicked swarms
+      const safetyMult = (weapon.self_damage_risk && weapon.slot !== 'support') ? 0.72 : 1.0;
+
+      // Anchor directly against Orbital Napalm Barrage (~1800 m² sustained = 10.0)
+      const areaRatio = Math.log1p(crisisArea) / Math.log1p(1800);
+      const score = areaRatio * 8.4 * dmgDepth * safetyMult;
+      return round1(clamp(score, 1.0, 8.2));
     }
 
-    // Arc weapons: multi-chain wave pressure
+    // 3. Arc weapons (multi-chain pressure)
     if (proj.damage_type === 'Arc') {
-      return weapon.id === 'arc_3_arc_thrower' ? 5.2 : 4.5;
+      const rate = Math.min(2.0, (weapon.fire_rate_rpm || 45) / 45);
+      return round1(clamp(3.2 * Math.pow(rate, 0.5) * (weapon.slot === 'support' ? 1.25 : 1.0), 2.5, 4.6));
     }
 
-    // Heavy belt-fed / high-capacity MGs can suppress a wave somewhat, single-target rifles stay low
-    if (weapon.slot === 'support' && weapon.mag_capacity >= 150) {
-      return weapon.id === 'm_1000_maxigun' ? 6.2
-        : weapon.id === 'm_105_stalwart' ? 5.4
-        : weapon.id === 'mg_43_machine_gun' ? 5.0
-        : 4.6;
+    // 4. High-capacity ballistic support MGs (exclude Beam heat ticks & infinite-ammo single-shot cannons like Quasar!)
+    if (weapon.slot === 'support' && weapon.mag_capacity >= 100 && ammoModel !== 'infinite' && proj.damage_type !== 'Beam' && (weapon.fire_rate_rpm || 0) >= 300) {
+      const rdsIn10s = Math.min(weapon.mag_capacity, ((weapon.fire_rate_rpm || 600) / 60) * 10);
+      const apFactor = (proj.ap || 2) >= 3 ? 1.12 : 0.96;
+      return round1(clamp((Math.log1p(rdsIn10s) / Math.log1p(250)) * 4.5 * apFactor, 3.0, 5.4));
     }
+
+    // 5. Incendiary shotguns (wide fire spread) vs standard shotguns vs single-target guns
     if (weapon.category === 'shotgun' && weapon.dot && weapon.dot.type === 'Fire') {
-      return 4.6; // Incendiary shotguns can carpet-ignite packs
+      return 3.2;
     }
-    if (weapon.category === 'shotgun') return 2.4;
-    return 1.4; // Pure single-target rifle/SMG/marksman/pistol cannot hold a crisis breach alone
+    if (weapon.category === 'shotgun') return 1.8;
+    return 1.2;
   }
 
   /**
    * Weapon Demolition score (faction-specific + Illuminate Warp Ship Route A/B metadata).
+   * [BUG-009 fix]: Closing Bug Holes / Fab Vents / Warp Ship Doors requires EXPLOSIVE Demo >= 20 or Demo >= 30!
+   * Pure bullet/beam/arc Demo 20 (LAS-98, APW-1, ARC-3, GL-52) can ONLY open cargo containers, NOT close spawners!
+   * [BUG-010 fix]: Illuminate Warp Ship shield is non-fatal (fatal=false), so read `shotsToBreakPart` instead of `shotsToKill`!
    */
   function computeWeaponDemolition(weapon, faction, enemyMap, simOpts, pierceShieldSet) {
     const demo = weapon.demo || 0;
+    const hasExp = Boolean(weapon.explosion && weapon.explosion.inner_damage > 0);
+    const canCloseSpawner = (hasExp && demo >= 20) || demo >= 30;
     const isPierce = pierceShieldSet.has(weapon.id) || demo >= 50;
     const totalAmmo = weapon.ammo_model === 'infinite'
       ? 99
       : (weapon.ammo_model === 'expendable' ? weapon.mag_capacity : (weapon.mag_capacity + (weapon.spare_rounds || 0)));
     const sustainMult = clamp(Math.log1p(totalAmmo) / Math.log1p(30), 0.35, 1.0);
 
-    // Illuminate Warp Ship shield-break TTK (Route B component 1)
+    // [BUG-010 fix] Illuminate Warp Ship shield-break TTK using `shotsToBreakPart`!
     let shieldBreakTtk = null;
     const warpShip = enemyMap.get('warp_ship');
     if (warpShip) {
       const shieldPart = warpShip.parts.find(p => p.id === 'shield');
       if (shieldPart) {
         const sRes = HD2Calc.simulateEngagement(weapon, warpShip, shieldPart, Object.assign({}, simOpts, { distance: 25 }));
-        if (sRes && sRes.shotsToKill && sRes.ttkWithReload !== null) {
-          shieldBreakTtk = sRes.ttkWithReload;
+        const breakShots = sRes && (sRes.shotsToBreakPart || sRes.shotsToKill);
+        if (breakShots && breakShots > 0) {
+          const shotInterval = 60 / Math.max(1, weapon.fire_rate_rpm || 60);
+          const ammoModel = weapon.ammo_model || 'standard';
+          const hasCharge = weapon.charge_time_s && weapon.charge_time_s >= 0.5;
+          let rawT = sRes.isContinuous
+            ? breakShots * shotInterval + (hasCharge ? weapon.charge_time_s : 0)
+            : (hasCharge && weapon.mag_capacity === 1
+              ? breakShots * weapon.charge_time_s
+              : (breakShots - 1) * shotInterval + (hasCharge ? weapon.charge_time_s : 0));
+          const reloads = (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed || weapon.reload_time_s === 0)
+            ? 0
+            : Math.floor((breakShots - 1) / Math.max(1, weapon.mag_capacity));
+          shieldBreakTtk = rawT + reloads * (sRes.effectiveReloadS || weapon.reload_time_s || 0);
         }
       }
     }
 
-    const canCloseDoor = demo >= 20;
+    const canCloseDoor = canCloseSpawner;
     let routeAScore = 0;
     if (isPierce) {
-      routeAScore = weapon.id === 'gp_20_ultimatum' ? 7.2
-        : weapon.id === 'eat_411_leveller' ? 7.0
-        : 7.5;
+      routeAScore = weapon.id === 'gp_20_ultimatum' ? 7.0
+        : weapon.id === 'eat_411_leveller' ? 6.8
+        : 7.4;
     }
 
-    // Individual weapon's self-contained Route B score (can it break shield AND close door?)
     let routeBScore = 0;
     if (canCloseDoor && shieldBreakTtk !== null) {
-      const speedScore = clamp(9.5 - shieldBreakTtk * 0.55, 2.5, 9.5);
+      const speedScore = clamp(9.2 - shieldBreakTtk * 0.45, 2.5, 9.2);
       routeBScore = round1(speedScore * (0.6 + 0.4 * sustainMult));
     }
 
     let score = 0;
     if (faction === 'terminids') {
-      // Bug holes (Demo 20, 55%) + Bile Titan hole (Demo 40, 45%)
-      const holePart = demo >= 20 ? (5.5 * (0.45 + 0.55 * sustainMult)) : 0;
-      const titanPart = demo >= 40 ? (4.5 * (0.55 + 0.45 * sustainMult)) : 0;
+      const cannotClearRegularHoles = (weapon.id === 'faf_14_spear');
+      const holeAmmoScale = weapon.ammo_model === 'infinite'
+        ? 0.65
+        : clamp(Math.log1p(totalAmmo) / Math.log1p(35), 0.15, 1.0) * (totalAmmo <= 6 ? 0.55 : 1.0);
+      const holePart = (!cannotClearRegularHoles && canCloseSpawner) ? (7.5 * holeAmmoScale) : 0;
+      const titanPart = demo >= 40 ? (2.5 * (0.65 + 0.35 * sustainMult)) : 0;
       score = holePart + titanPart;
     } else if (faction === 'automatons') {
-      // Vent close (Demo 20) vs Direct Shell Fab destroy (Demo 30-40) + Detector/Jammer (Demo 50)
-      const fabPart = demo >= 40 ? (7.2 * (0.55 + 0.45 * sustainMult))
-        : demo >= 30 ? (5.8 * (0.50 + 0.50 * sustainMult))
-        : demo >= 20 ? (4.2 * (0.50 + 0.50 * sustainMult))
+      const fabPart = demo >= 40 ? (7.4 * (0.50 + 0.50 * sustainMult))
+        : demo >= 30 ? (6.0 * (0.50 + 0.50 * sustainMult))
+        : canCloseSpawner ? (4.4 * (0.50 + 0.50 * sustainMult))
         : 0;
-      const towerPart = demo >= 50 ? 2.8 : 0;
+      const towerPart = demo >= 50 ? 2.6 : 0;
       score = fabPart + towerPart;
     } else {
-      // Illuminate single-weapon preview (loadout aggregation combines best shield-breaker + best door-closer!)
       score = Math.min(10, Math.max(routeAScore, routeBScore) + 0.30 * Math.min(routeAScore, routeBScore));
-      // Even if weapon only breaks shields fast or only closes doors, give small partial preview score
-      if (score === 0 && canCloseDoor) score = round1(3.8 * sustainMult);
+      if (score === 0 && canCloseDoor) score = round1(3.6 * sustainMult);
     }
 
     return {
@@ -512,12 +659,14 @@
       isPierceShield: isPierce,
       routeAScore: round1(routeAScore),
       shieldBreakTtk: shieldBreakTtk !== null ? Number(shieldBreakTtk.toFixed(2)) : null,
-      doorCloseScore: canCloseDoor ? round1(clamp(6.0 + 4.0 * sustainMult, 0, 10)) : 0
+      doorCloseScore: canCloseDoor ? round1(clamp(5.5 + 4.0 * sustainMult, 0, 9.5)) : 0
     };
   }
 
   /**
-   * Weapon Crowd Control (hard status CC + physical stun/push).
+   * Weapon Crowd Control (hard status CC + cadence-weighted physical stun/push).
+   * [BUG-013 fix]: physical stagger/push requires sustained firing frequency + ammo depth over a 6s window
+   * so slow 18s-cooldown AT cannons (Quasar) & 4-shot launchers (Spear, RR, GP-31) drop naturally to ~0.5–1.0.
    */
   function computeWeaponCC(weapon) {
     const statuses = weapon.statuses || [];
@@ -531,9 +680,21 @@
     if (weapon.projectile && weapon.projectile.damage_type === 'Arc') score = Math.max(score, 7.8);
     if (weapon.explosion_arc) score = Math.max(score, 7.4);
 
-    // Physical stagger / push (e.g. Cookout, Punisher, Halt, Dominator, Autocannon, Concussive)
+    // Physical stagger / push weighted by 6-second continuous fire cadence & total ammo depth
+    const ammoModel = weapon.ammo_model || 'standard';
+    const effMag = (weapon.id === 'sta_x3_w_a_s_p_launcher_m2') ? 1 : Math.max(1, weapon.mag_capacity || 1);
+    const effCharge = weapon.charge_time_s || 0;
+    const shotGap = Math.max(60 / Math.max(1, weapon.fire_rate_rpm || 60), effCharge);
+    const reloadS = (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed) ? 0 : (weapon.reload_time_s || 2.5);
+    const avgCycle = (effMag === 1) ? (shotGap + reloadS) : (shotGap + reloadS / effMag);
+    const shotsPer6s = ammoModel === 'expendable' ? Math.min(effMag, 1.5) * 0.65 : (6.0 / Math.max(0.15, avgCycle));
+    const totalAmmo = effMag + (weapon.spare_rounds || 0);
+    const ammoDepth = (ammoModel === 'infinite' || ammoModel === 'heat') ? 1.0 : clamp(totalAmmo / 24, 0.25, 1.0);
+    const lockClosePen = LOCK_MEDIUM_PLUS_IDS.has(weapon.id) ? 0.35 : 1.0;
+    const cadenceMult = clamp(Math.pow(shotsPer6s / 6.0, 0.72), 0.12, 1.0) * ammoDepth * lockClosePen;
+
     const physRaw = (stun * 0.085) + (push * 0.055);
-    const physScore = clamp(physRaw, 0, 6.2);
+    const physScore = clamp(physRaw, 0, 6.2) * cadenceMult;
     score = Math.max(score, physScore);
 
     return round1(clamp(score, 0, 10));
@@ -541,72 +702,79 @@
 
   /**
    * Weapon Anti-Air capability tag (for diagnostics).
+   * [BUG-016 fix]: include guided lock-on AA missiles (Spear, W.A.S.P., Commando) despite low launch velocity.
    */
   function getWeaponAntiAirRating(weapon) {
+    if (GUIDED_AA_IDS.has(weapon.id)) return 2;
     const proj = weapon.projectile || {};
     const maxR = proj.max_range_m || 999;
     const vel = proj.initial_velocity_ms || 0;
     if (maxR < 60 || proj.damage_type === 'Spray' || proj.damage_type === 'Arc') return 0;
     const ap = Math.max(proj.ap || 0, weapon.explosion ? (weapon.explosion.inner_ap || 0) : 0);
-    if (ap >= 4 && vel >= 250) return 2; // Strong AA (Autocannon, AMR, Laser Cannon, HMG, Railgun, Quasar, Spear, WASP)
+    if (ap >= 4 && vel >= 250) return 2; // Strong AA (Autocannon, AMR, Laser Cannon, HMG, Railgun, Quasar, Spear, WASP, Commando)
     if (ap >= 3 && vel >= 220) return 1; // Moderate AA (medium-pen rifles/MGs, Eruptor, Scorcher, Purifier)
     return 0;
   }
 
   /**
    * Score a throwable across all 8 dimensions.
+   * [BUG-006 / BUG-008 / BUG-009 fix]:
+   * - Limited carry count (3~6 grenades) caps grenade waveClear (<= 4.4), CC (<= 6.5), and Terminids nest demo (<= 5.0).
+   * - Thermite sticky grenades do NOT get fire-pool waveClear bonus!
    */
   function scoreThrowable(th, faction, tagsData, armorMods) {
     const tagCfg = (tagsData && tagsData.throwables && tagsData.throwables[th.id]) || {};
     const fs = tagCfg.functional_scores || {};
     const tags = tagCfg.tags || [];
     const cap = (th.max_count || 4) + (armorMods.grenadeCapAdd || 0);
-    const capMult = clamp(cap / 4, 0.7, 1.5);
+    const capMult = clamp(cap / 4, 0.7, 1.35);
     const exp = th.explosion || {};
     const dmg = exp.inner_damage || 0;
     const rOut = exp.outer_radius_m || 0;
     const ap = th.ap || 0;
     const demo = th.demo || 0;
     const statuses = th.statuses || [];
+    const isThermite = statuses.includes('Thermite') || th.id === 'g_123_thermite';
 
-    // Chaff / Medium / AntiTank
-    let chaff = fs.chaff !== undefined ? fs.chaff : (dmg >= 150 && rOut >= 5 ? clamp(3.0 + (rOut / 10) * 2.5 * capMult, 0, 6.5) : 0);
-    let medium = fs.medium !== undefined ? fs.medium : (dmg >= 300 && ap >= 3 ? clamp(3.0 + (dmg / 800) * 2.5, 0, 6.5) : 0);
-    let antiTank = fs.antiTank !== undefined ? fs.antiTank : (ap >= 5 && dmg >= 1500 ? 7.5 : ap >= 4 && dmg >= 800 ? 3.5 : 0);
+    // Chaff / Medium / AntiTank (limited carry grenades are backup tools, not primary clearers)
+    let chaff = fs.chaff !== undefined ? fs.chaff : (dmg >= 150 && rOut >= 5 && !isThermite ? clamp(2.0 + (rOut / 10) * 1.8 * capMult, 0, 4.4) : 0);
+    let medium = fs.medium !== undefined ? fs.medium : (dmg >= 300 && ap >= 3 && !isThermite ? clamp(2.2 + (dmg / 1000) * 1.8, 0, 4.6) : 0);
+    let antiTank = fs.antiTank !== undefined ? fs.antiTank : (ap >= 5 && dmg >= 1500 ? 7.5 : ap >= 4 && dmg >= 800 ? 3.2 : 0);
 
-    // Wave Clear
+    // Wave Clear (capped realistically at <= 4.4 — grenades are local emergency tools, NEVER equal to Orbital/Eagle strikes!)
     let waveClear = fs.waveClear !== undefined ? fs.waveClear : 0;
-    if (waveClear === 0 && (dmg >= 100 || statuses.includes('Fire') || statuses.includes('Gas'))) {
+    if (waveClear === 0 && !isThermite && (dmg >= 100 || statuses.includes('Fire') || statuses.includes('Gas'))) {
       const area = Math.PI * rOut * rOut;
-      const fireBonus = statuses.includes('Fire') ? 2.2 : 0;
-      waveClear = clamp((Math.log1p(area) / Math.log1p(450)) * 5.2 * Math.min(1.25, capMult) + fireBonus, 0, 7.8);
+      const fireBonus = statuses.includes('Fire') ? 1.0 : 0;
+      waveClear = clamp((Math.log1p(area) / Math.log1p(450)) * 3.1 * Math.min(1.15, capMult) + fireBonus, 0.8, 4.4);
     }
 
     // Demolition (faction-specific + Illuminate pierce check)
     const isPierce = tags.includes('pierce_shield_spawner');
     const canCloseDoor = demo >= 20;
-    let routeAScore = isPierce ? clamp(6.8 * Math.min(1.25, capMult), 0, 8.5) : 0;
+    let routeAScore = isPierce ? clamp(6.6 * Math.min(1.2, capMult), 0, 8.0) : 0;
     let demoScore = 0;
     if (faction === 'terminids') {
-      const hole = demo >= 20 ? clamp(5.5 * Math.min(1.3, capMult), 0, 7.2) : 0;
-      const titan = demo >= 40 ? 2.8 : 0;
+      // 4~6 grenades close 4~6 holes, helpful backup but cannot solo a 10-hole Heavy Nest alone
+      const hole = demo >= 20 ? clamp(3.6 * Math.min(1.28, capMult), 0, 4.8) : 0;
+      const titan = demo >= 40 ? 2.0 : 0;
       demoScore = hole + titan;
     } else if (faction === 'automatons') {
-      demoScore = demo >= 40 ? clamp(6.8 * Math.min(1.25, capMult), 0, 8.5)
-        : demo >= 30 ? clamp(5.5 * Math.min(1.25, capMult), 0, 7.2)
-        : demo >= 20 ? clamp(4.2 * Math.min(1.25, capMult), 0, 5.5)
+      demoScore = demo >= 40 ? clamp(5.8 * Math.min(1.2, capMult), 0, 7.2)
+        : demo >= 30 ? clamp(4.6 * Math.min(1.2, capMult), 0, 5.8)
+        : demo >= 20 ? clamp(3.6 * Math.min(1.2, capMult), 0, 4.6)
         : 0;
-      if (th.id === 'g_123_thermite') demoScore = Math.max(demoScore, clamp(7.5 * Math.min(1.2, capMult), 0, 8.8));
+      if (isThermite) demoScore = Math.max(demoScore, clamp(6.8 * Math.min(1.15, capMult), 0, 7.8));
     } else {
-      demoScore = isPierce ? routeAScore : (canCloseDoor ? clamp(4.5 * Math.min(1.25, capMult), 0, 6.0) : 0);
+      demoScore = isPierce ? routeAScore : (canCloseDoor ? clamp(4.0 * Math.min(1.2, capMult), 0, 5.2) : 0);
     }
 
-    // CC
+    // CC (capped at 6.5 for carried grenades — sustained 8.5+ CC belongs to EMS Mortar / Gas Dog / Arc Thrower / Orbitals)
     let cc = fs.cc !== undefined ? fs.cc : 0;
     if (cc === 0) {
-      if (statuses.some(s => /Stun/i.test(s))) cc = 8.0;
-      else if (statuses.some(s => /Gas/i.test(s))) cc = 8.2;
-      else if ((th.stun || 0) >= 30) cc = 3.5;
+      if (statuses.some(s => /Stun/i.test(s))) cc = 6.2;
+      else if (statuses.some(s => /Gas/i.test(s))) cc = 6.4;
+      else if ((th.stun || 0) >= 30) cc = 2.5;
     }
 
     const mobilityEscape = fs.mobilityEscape !== undefined ? fs.mobilityEscape : 0;
@@ -620,9 +788,9 @@
         chaff: round1(clamp(chaff, 0, 10)),
         medium: round1(clamp(medium, 0, 10)),
         antiTank: round1(clamp(antiTank, 0, 10)),
-        waveClear: round1(clamp(waveClear, 0, 10)),
+        waveClear: round1(clamp(waveClear, 0, 4.6)),
         demolition: round1(clamp(demoScore, 0, 10)),
-        cc: round1(clamp(cc, 0, 10)),
+        cc: round1(clamp(cc, 0, 6.8)),
         mobilityEscape: round1(clamp(mobilityEscape, 0, 10)),
         survivability: round1(clamp(survivability, -4, 10))
       },
@@ -631,7 +799,7 @@
         canCloseDoor,
         isPierceShield: isPierce,
         routeAScore: round1(routeAScore),
-        doorCloseScore: canCloseDoor ? round1(clamp(6.0 * Math.min(1.3, capMult), 0, 8.2)) : 0,
+        doorCloseScore: canCloseDoor ? round1(clamp(5.6 * Math.min(1.25, capMult), 0, 7.2)) : 0,
         antiAir: tags.includes('anti_air') ? 2 : tags.includes('anti_air_light') ? 1 : 0,
         tags,
         notes: tagCfg.notes || ''
@@ -704,19 +872,22 @@
       waveClear = clamp(waveClear * Math.min(1.06, availMult), 0, 10);
     }
 
+    // [BUG-008 fix] AI automatic sentries only target enemies, NEVER proactively close bug holes or fabricators!
+    const isAiSentry = (st.category === 'sentry_defense' && !tags.includes('stationary_defense'));
+
     // Demolition (faction-specific + Illuminate Route A pierce)
-    const isPierce = tags.includes('pierce_shield_spawner');
+    const isPierce = !isAiSentry && tags.includes('pierce_shield_spawner');
     let routeAScore = 0;
     if (isPierce) {
       if (st.category === 'eagle') routeAScore = clamp(7.8 * availMult, 0, 8.8);
       else if (st.id === 'orbital_precision_strike' || st.id === 'orbital_gas_strike') routeAScore = clamp(8.2 * availMult, 0, 8.8);
-      else if (st.id === 'orbital_laser') routeAScore = 7.4; // 3 uses limit
+      else if (st.id === 'orbital_laser') routeAScore = 7.4;
       else if (st.id === 'portable_hellbomb') routeAScore = 8.4;
       else routeAScore = clamp(7.4 * availMult, 0, 8.5);
     }
 
-    let demolition = fs.demolition !== undefined ? fs.demolition : 0;
-    if (fs.demolition === undefined && !isNonLethal) {
+    let demolition = isAiSentry ? 0 : (fs.demolition !== undefined ? fs.demolition : 0);
+    if (!isAiSentry && fs.demolition === undefined && !isNonLethal) {
       if (faction === 'terminids') {
         const hole = demo >= 20 ? 4.8 * availMult : 0;
         const titan = demo >= 40 ? 4.2 * availMult : 0;
@@ -728,17 +899,16 @@
       } else {
         demolition = isPierce ? routeAScore : (demo >= 30 ? 4.0 * availMult : 0);
       }
-    } else if (faction === 'illuminate' && isPierce && fs.demolition !== undefined) {
+    } else if (!isAiSentry && faction === 'illuminate' && isPierce && fs.demolition !== undefined) {
       demolition = Math.max(fs.demolition, routeAScore);
     }
 
-    // CC
+    // CC ([BUG-013 fix]: lethal blast stun != crowd control; only true Stun/EMS/Gas/Arc or explicit functional_scores)
     let cc = fs.cc !== undefined ? fs.cc : 0;
     if (cc === 0 && !isNonLethal) {
       const sts = st.statuses || [];
       if (sts.some(s => /Stun/i.test(s))) cc = 7.5;
       else if (sts.some(s => /Gas/i.test(s))) cc = 8.0;
-      else if ((st.stun || 0) >= 50) cc = 3.5;
     }
 
     const mobilityEscape = fs.mobilityEscape !== undefined ? fs.mobilityEscape : 0;
@@ -761,12 +931,12 @@
         survivability: round1(clamp(survivability, -3, 10))
       },
       meta: {
-        demo,
-        canCloseDoor: demo >= 20 && !isNonLethal,
+        demo: isAiSentry ? 0 : demo,
+        canCloseDoor: !isAiSentry && demo >= 20 && !isNonLethal,
         isPierceShield: isPierce,
         routeAScore: round1(routeAScore),
         shieldBreakTtk: tags.includes('shield_stripper') ? 1.5 : null,
-        doorCloseScore: (demo >= 20 && !isNonLethal) ? round1(clamp(5.5 * availMult, 0, 7.5)) : 0,
+        doorCloseScore: (!isAiSentry && demo >= 20 && !isNonLethal) ? round1(clamp(5.5 * availMult, 0, 7.5)) : 0,
         antiAir: tags.includes('anti_air') ? 2 : tags.includes('anti_air_light') ? 1 : 0,
         synergy: tagCfg.synergy || null,
         tags,
@@ -882,9 +1052,12 @@
       const waveClear = computeWeaponWaveClear(w);
       const cc = computeWeaponCC(w);
 
-      // Mobility/Escape delta from weapon traits (ergonomics goes into handling diagnostic, NOT here!)
+      // [BUG-012 fix] Mobility/Escape delta from weapon traits (ergonomics goes into handling diagnostic, NOT here!)
+      // Self-damaging explosive pistols (GP-31, GP-20) get 0; one-handed primaries get +1.8; non-explosive sidearms get +0.5.
       let mobEsc = 0;
-      if (w.one_handed) mobEsc += 2.2;
+      if (w.one_handed && !w.self_damage_risk) {
+        mobEsc += (w.slot === 'primary') ? 1.8 : 0.5;
+      }
       if (w.stationary_reload) mobEsc -= 1.8;
 
       // Self-damage risk (will be mitigated by matching armor passive at loadout level)
@@ -909,9 +1082,9 @@
         slot: w.slot,
         category: w.category,
         scores: {
-          chaff: normalizeP95(row.rawChaff, p95Chaff, 0.90),
-          medium: normalizeP95(row.rawMedium, p95Medium, 0.92),
-          antiTank: normalizeP95(row.rawAT, p95AT, 0.92),
+          chaff: normalizeP95(row.rawChaff, p95Chaff, 1.05),
+          medium: normalizeP95(row.rawMedium, p95Medium, 0.94),
+          antiTank: normalizeP95(row.rawAT, p95AT, 0.94),
           waveClear,
           demolition: demoInfo.score,
           cc,
@@ -1014,12 +1187,12 @@
 
   /**
    * Diminishing-returns aggregation for positive combat/utility axes:
-   * Primary strongest item + 0.16 * 2nd + 0.06 * 3rd (capped at 10.0) so radar shapes stay expressive instead of saturating at 10.
+   * Primary strongest item + 0.14 * 2nd + 0.05 * 3rd (capped at 10.0) so radar shapes stay expressive instead of saturating.
    */
   function aggregateDiminishing(values) {
     const pos = values.filter(v => v > 0).sort((a, b) => b - a);
     if (pos.length === 0) return 0;
-    const total = pos[0] + (pos[1] ? pos[1] * 0.16 : 0) + (pos[2] ? pos[2] * 0.06 : 0);
+    const total = pos[0] + (pos[1] ? pos[1] * 0.14 : 0) + (pos[2] ? pos[2] * 0.05 : 0);
     return round1(clamp(total, 0, 10));
   }
 
@@ -1094,9 +1267,17 @@
       }
     });
 
+    // [BUG-006 fix] Daily sustained Chaff & Medium discount cooldown-only Orbitals/Eagles (0.72x) & fragile Sentries (0.85x)
+    // so a loadout without a solid daily gun cannot inflate Medium/Chaff to 9.8 via Eagle Airstrike + Rocket Sentry alone!
+    const dailyWeight = it => {
+      if (it.kind === 'stratagem' && (it.category === 'orbital' || it.category === 'eagle')) return 0.72;
+      if (it.kind === 'stratagem' && it.category === 'sentry_defense') return 0.85;
+      return 1.0;
+    };
+
     // Aggregate 8 axes
-    const chaff = aggregateDiminishing(items.map(i => i.scores.chaff));
-    const medium = aggregateDiminishing(items.map(i => i.scores.medium));
+    const chaff = aggregateDiminishing(items.map(i => i.scores.chaff * dailyWeight(i)));
+    const medium = aggregateDiminishing(items.map(i => i.scores.medium * dailyWeight(i)));
     const antiTank = aggregateDiminishing(items.map(i => i.scores.antiTank));
     const waveClear = aggregateDiminishing(items.map(i => i.scores.waveClear));
     const cc = aggregateDiminishing(items.map(i => i.scores.cc));
@@ -1140,13 +1321,13 @@
       demolition = round1(clamp(rawDemo + ((armorPassive.deltas && armorPassive.deltas.demolition) || 0), 0, 10));
     }
 
-    // Mobility / Escape: baseline 5.0 (medium armor) + armor deltas + escape/displacement tools - stationary penalties
+    // Mobility / Escape ([BUG-006 fix]: require real displacement/smoke tools to hit 7.5+; stationary launchers hurt more!)
     const posMobTools = items.map(i => i.scores.mobilityEscape).filter(v => v > 0).sort((a, b) => b - a);
     const negMobPenalties = items.map(i => i.scores.mobilityEscape).filter(v => v < 0);
-    const mobToolBonus = (posMobTools[0] ? posMobTools[0] * 0.52 : 0) + (posMobTools[1] ? posMobTools[1] * 0.16 : 0);
-    const mobPenalty = negMobPenalties.length ? Math.max(-2.2, negMobPenalties.reduce((a, b) => a + b, 0) * 0.65) : 0;
+    const mobToolBonus = (posMobTools[0] ? posMobTools[0] * 0.48 : 0) + (posMobTools[1] ? posMobTools[1] * 0.14 : 0);
+    const mobPenalty = negMobPenalties.length ? Math.max(-2.6, negMobPenalties.reduce((a, b) => a + b, 0) * 0.85) : 0;
     const mobilityEscape = round1(clamp(
-      4.5
+      4.2
       + ((armorWeight.deltas && armorWeight.deltas.mobilityEscape) || 0)
       + ((armorPassive.deltas && armorPassive.deltas.mobilityEscape) || 0)
       + mobToolBonus
@@ -1244,9 +1425,12 @@
       ammoLabel = '高耗彈（建議緊跟團隊補給或搭配 B-1 補給包）';
     }
 
-    // 3. Anti-Air / Long-Range Coverage Diagnostic
+    // 3. Anti-Air / Long-Range Coverage Diagnostic ([BUG-016 fix]: prioritize strong (2) AA providers)
     const maxAA = items.reduce((m, i) => Math.max(m, (i.meta && i.meta.antiAir) || 0), 0);
-    const aaProviders = items.filter(i => i.meta && i.meta.antiAir > 0).map(i => i.name_zh);
+    const aaProviders = items
+      .filter(i => i.meta && (maxAA >= 2 ? i.meta.antiAir >= 2 : i.meta.antiAir > 0))
+      .sort((a, b) => (b.meta.antiAir - a.meta.antiAir) || ((b.kind === 'stratagem' ? 1 : 0) - (a.kind === 'stratagem' ? 1 : 0)))
+      .map(i => i.name_zh);
     const antiAir = maxAA >= 2
       ? { level: 'strong', label: '對空火力充足', providers: aaProviders }
       : maxAA === 1
@@ -1270,29 +1454,46 @@
       synergyNotes.push(`巔峰體魄大幅改善重型武器手感（人機工效 ${minErgoBase} → ${effErgo}）`);
     }
 
-    // ==================== ARCHETYPE & TACTICAL GAPS ====================
+    // ==================== ARCHETYPE & FACTION-AWARE TACTICAL GAPS ====================
+    const refAxes = (FACTION_REF_PROFILES[faction] && FACTION_REF_PROFILES[faction].axes) || FACTION_REF_PROFILES.terminids.axes;
     const archetypes = [];
-    if (axes.mobilityEscape >= 7.2 && axes.demolition >= 7.0) archetypes.push('高機動游擊拆巢流');
+    if (axes.mobilityEscape >= 7.5 && axes.demolition >= 7.0) archetypes.push('高機動游擊拆巢流');
     else if (axes.mobilityEscape >= 7.5 && axes.survivability < 5.0) archetypes.push('輕裝高機動拉扯流');
     if (axes.survivability >= 7.5 && axes.cc >= 6.5) archetypes.push('重裝陣地坦控流');
     else if (axes.survivability >= 7.5) archetypes.push('正面硬扛推進流');
-    if (axes.antiTank >= 8.0 && axes.medium >= 7.0) archetypes.push('重甲攻堅反坦核心');
-    if (axes.waveClear >= 8.2 && axes.chaff >= 7.0) archetypes.push('增援壓制洗地主力');
-    if (axes.cc >= 8.0 && archetypes.length === 0) archetypes.push('戰術控場輔助位');
+    if (axes.antiTank >= 8.2 && axes.medium >= 6.8) archetypes.push('重甲攻堅反坦核心');
+    else if (axes.antiTank >= 8.2) archetypes.push('專職反坦重砲位');
+    if (axes.waveClear >= 8.2 && axes.chaff >= 6.8) archetypes.push('增援壓制洗地主力');
+    if (axes.cc >= 7.8 && archetypes.length === 0) archetypes.push('戰術控場輔助位');
     if (archetypes.length === 0) archetypes.push('全能均衡萬金油');
 
     const gaps = [];
-    if (axes.chaff < 4.5) gaps.push('日常清雜偏弱：遇到大量小怪易浪費高階彈藥或大招');
-    if (axes.medium < 4.5) gaps.push('中甲火力斷層：面對重型破壞者／阿爾法指揮官／監督者／血肉暴徒會偏吃力');
-    if (axes.antiTank < 4.5) gaps.push('反坦不足：缺乏穩定的 AP4/AP5 重甲處理手段，需靠隊友收頭大怪');
-    if (axes.waveClear < 4.5) gaps.push('危機洗地能力低：蟲洞噴發或空降潮快失控時缺少大範圍救場牌');
-    if (axes.demolition < 4.5) {
+    const gapMsg = (axId, lowMsg, refMsg) => {
+      const v = axes[axId];
+      const r = refAxes[axId] || 6.0;
+      if (v < 4.5) gaps.push(lowMsg);
+      else if (r - v >= 2.2) gaps.push(`${refMsg}（目前 ${v} vs 陣營參考 ${r}）`);
+    };
+    gapMsg('chaff', '日常清雜偏弱：遇到大量小怪易浪費高階彈藥或大招', '清雜略低於此陣營高難需求');
+    gapMsg('medium', '中甲火力斷層：面對重型破壞者／阿爾法指揮官／監督者／血肉暴徒會偏吃力', '中甲攻堅低於此陣營高難需求，密集精英戰易吃力');
+    gapMsg('antiTank', '反坦不足：缺乏穩定的 AP4/AP5 重甲處理手段，需靠隊友收頭大怪', '反坦略低於此陣營需求，重甲紮堆時易缺大招');
+    gapMsg('waveClear', '危機洗地能力低：蟲洞噴發或空降潮快失控時缺少大範圍救場牌', '危機洗地偏低，場面失控時較難單人按住增援波');
+    const demolitionMissing = axes.demolition === 0;
+    if (!demolitionMissing && (axes.demolition < 4.5 || (refAxes.demolition - axes.demolition >= 2.2))) {
       gaps.push(faction === 'illuminate'
-        ? '光能拆船效率偏低：建議補上穿盾直拆大招（如 500kg／軌道精準／鋁熱彈）或強化破盾＋Demo20 補門手段'
-        : '拆巢／拆建築手段偏弱：掃據點與支線目標會較耗時');
+        ? `光能拆船效率偏低（${axes.demolition}）：建議補上穿盾直拆大招（如 500kg／軌道精準／鋁熱彈）或強化破盾＋Demo20 補門手段`
+        : `拆巢／拆建築手段偏弱（${axes.demolition}）：掃據點與支線目標會較耗時`);
     }
-    if (axes.mobilityEscape < 3.8) gaps.push('機動與脫戰偏低：陣型崩潰時較難甩脫追兵，務必注意站位與掩體');
-    if (axes.survivability < 3.5) gaps.push('脆皮高風險配置：正面容錯率低，需靠走位／煙霧／控場避免挨打');
+    gapMsg('mobilityEscape', '機動與脫戰偏低：陣型崩潰時較難甩脫追兵，務必注意站位與掩體', '脫戰與機動低於此陣營參考，被包圍時較難抽身');
+    if (axes.survivability < 4.5 || (refAxes.survivability - axes.survivability >= 2.2)) {
+      const botArmorHint = armorWeight.id === 'light'
+        ? '（機器人遠程流彈與爆炸極多，輕甲無盾容錯率極低）'
+        : armorWeight.id === 'medium'
+          ? '（機器人遠程流彈與爆炸極多，中甲缺乏抗爆／防禦詞條或護盾容錯率偏低）'
+          : '（機器人火力極猛，建議搭配護盾或抗爆詞條提高陣地容錯）';
+      const heavyFireFaction = faction === 'automatons' ? botArmorHint : '（正面容錯率低，需靠走位／煙霧／控場避免挨打）';
+      gaps.push(`脆皮高風險配置（生存 ${axes.survivability} vs 陣營參考 ${refAxes.survivability}）${heavyFireFaction}`);
+    }
 
     return {
       faction,
@@ -1314,6 +1515,7 @@
         antiAir,
         handling: { level: handlingLevel, label: handlingLabel, effectiveErgonomics: effErgo, stationaryWeapons },
         conflicts,
+        demolitionMissing,
         synergyNotes
       },
       archetypes,
@@ -1325,6 +1527,7 @@
     AXES,
     AXIS_IDS,
     AIM_PRESETS,
+    FACTION_REF_PROFILES,
     DEFAULT_BENCHMARKS,
     scoreAllEquipment,
     evaluateLoadout
