@@ -201,8 +201,18 @@
       (expArcResult ? expArcResult.partDamage : 0) +
       (shrapnelResult ? shrapnelResult.partDamage : 0);
 
-    const ballisticToMainPerShot = ballisticPartDmg * part.percent_to_main;
-    const explosionToMainPerShot = expResult ? expResult.mainDamage : 0;
+    // [BUG-033 fix] Official Wiki Damage#Explosion_Damage:
+    // - Explosion-vulnerable parts (exdr < 1): part explosion damage transfers to Main via percent_to_main IGNORING Main AV & Main ExDR.
+    // - 100% Explosion-immune parts (exdr >= 1): part takes 0 explosion damage, triggering 1× "Affected By Explosion" onto Main (checks Main AV).
+    const expPartToMain = (expResult && !part.is_main_pool && part.exdr < 1)
+      ? (expResult.partDamage * part.percent_to_main)
+      : 0;
+    const affectedByExpToMain = (expResult && (part.is_main_pool || part.exdr >= 1))
+      ? expResult.mainDamage
+      : 0;
+
+    const ballisticToMainPerShot = ballisticPartDmg * part.percent_to_main + expPartToMain;
+    const explosionToMainPerShot = affectedByExpToMain;
     const totalMainDamagePerShot = ballisticToMainPerShot + explosionToMainPerShot;
 
     return {

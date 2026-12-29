@@ -85,9 +85,9 @@
         { enemyId: 'assault_raider', weakspotPartId: 'head', bodyPartId: 'torso', distance: 45, weight: 0.45 }
       ],
       medium: [
-        { enemyId: 'heavy_devastator',         weakspotPartId: 'head',      bodyPartId: 'torso',         distance: 45, weight: 0.40, weakspotAccessibility: 0.60 },
-        { enemyId: 'reinforced_scout_strider', weakspotPartId: 'rockets_4', bodyPartId: 'turret_system', distance: 45, weight: 0.35, weakspotAccessibility: 0.70 },
-        { enemyId: 'berserker',                weakspotPartId: 'head',      bodyPartId: 'stomach',       distance: 20, weight: 0.25, weakspotAccessibility: 0.85 }
+        { enemyId: 'heavy_devastator',         weakspotPartId: 'head',      bodyPartId: 'torso',         distance: 45, weight: 0.45, weakspotAccessibility: 0.60, hasBallisticShield: true },
+        { enemyId: 'reinforced_scout_strider', weakspotPartId: 'rockets_4', bodyPartId: 'turret_system', distance: 45, weight: 0.45, weakspotAccessibility: 0.70, altExplosivePartId: 'legs_2' },
+        { enemyId: 'berserker',                weakspotPartId: 'head',      bodyPartId: 'stomach',       distance: 20, weight: 0.10, weakspotAccessibility: 0.85 }
       ],
       antiTank: [
         { enemyId: 'hulk_bruiser',     weakspotPartId: 'head',            bodyPartId: 'main',         distance: 35, weight: 0.40, weakspotAccessibility: 0.85 },
@@ -275,7 +275,8 @@
         if (r >= 2.0) mult = Math.max(mult, 1 + Math.min(2.8, 0.28 * r * r));
         else mult = Math.max(mult, 1 + (r - 0.8) * 0.30); // r=1.5m -> 1.21x (tiny splash!)
       } else if (tier === 'medium') {
-        if (r >= 2.0) mult = Math.max(mult, 1 + Math.min(1.3, 0.14 * r * r));
+        // Medium elites space out wider than chaff swarms; cap AoE overlap realistically at <= 1.65x
+        if (r >= 2.0) mult = Math.max(mult, 1 + Math.min(0.65, 0.08 * r * r));
         else mult = Math.max(mult, 1.08);
       }
     }
@@ -470,15 +471,25 @@
       return ((kpsNorm * 0.45) + (magNorm * 0.30 + sustainNorm * 0.25) * speedGate) * rangePen * closeSelfRiskPen * sidearmChaffScale;
     }
     if (tier === 'medium') {
-      // [BUG-019 fix]: independent [0..1] normalization (55% KPS / 22.5% Mag / 22.5% Sustain)
-      // so high-ammo AP3 assault rifles (BR-14, MA5C, AR-32) stay cleanly below dedicated AP4 / heavy-burst elite killers (AC-8, APW-1, R-36, JAR-5).
-      const kpsNorm = clamp(Math.pow(kps / 2.2, 0.78), 0, 1.35);
-      const magNorm = clamp(Math.pow(killsPerMag / 16, 0.50), 0, 1.20);
-      const sustainNorm = clamp(Math.pow(resupplyKills / 55, 0.48), 0, 1.20);
-      const speedGate = clamp(kps / 0.38, 0.14, 1.0);
-      const medSlowPenalty = killTime > 2.4 ? (1 / (1 + (killTime - 2.4) * 0.16)) : 1.0;
+      // [BUG-019 & BUG-032 fix]: independent [0..1] normalization combining burst deletion speed (within-mag TTK)
+      // and sustained cycle KPS so instant-kill AP4/explosive elite hunters (APW-1, R-36, PLAS-101, PLAS-1, JAR-5)
+      // cleanly outrank generic AP3 ARs while preserving support heavy-weapons at the top.
+      const burstTtk = Math.max(
+        res.ttkNoReload !== null ? res.ttkNoReload : 0,
+        (hasCharge && !res.isContinuous) ? (res.shotsToKill * effChargeS) : 0,
+        (effMagCap === 1) ? cycleTime : 0
+      );
+      const burstKps = (1 / Math.max(0.22, burstTtk + (0.28 / Math.max(1, effKpsMult)))) * effKpsMult;
+      const effMedKps = kps * 0.62 + burstKps * 0.38;
+      const kpsNorm = clamp(Math.pow(effMedKps / 2.2, 0.78), 0, 1.35);
+      const magNorm = clamp(Math.pow(killsPerMag / 12, 0.42), 0, 1.18);
+      const sustainNorm = clamp(Math.pow(resupplyKills / 45, 0.44), 0, 1.18);
+      const speedGate = clamp(effMedKps / 0.38, 0.14, 1.0);
+      const isChargedExp = hasCharge && Boolean(weapon.explosion && weapon.explosion.inner_damage >= 200);
+      const slowThresh = isChargedExp ? 3.2 : 2.4;
+      const medSlowPenalty = killTime > slowThresh ? (1 / (1 + (killTime - slowThresh) * 0.16)) : 1.0;
       const lowAmmoPenalty = (effMagCap === 1 && resupplyKills < 8) ? 0.58 : 1.0;
-      return ((kpsNorm * 0.55) + (magNorm * 0.225 + sustainNorm * 0.225) * speedGate) * medSlowPenalty * lowAmmoPenalty * rangePen;
+      return ((kpsNorm * 0.62) + (magNorm * 0.19 + sustainNorm * 0.19) * speedGate) * medSlowPenalty * lowAmmoPenalty * rangePen;
     }
     // [BUG-002, BUG-009, BUG-014 & BUG-022 fix] antiTank:
     // Balance burst stopping power + sustained cycle + capped AT sustain.
@@ -535,7 +546,26 @@
       const bodyRes = simWeaponVsPart(weapon, enemy, t.bodyPartId, Boolean(t.twoStageOuterId), t.distance, simOpts, armorChains, context.faction, t.shieldPartId);
 
       const sWeak = scoreSingleTargetResult(weapon, enemy, weakRes, context.tier, context);
-      const sBody = scoreSingleTargetResult(weapon, enemy, bodyRes, context.tier, context);
+      let sBody = scoreSingleTargetResult(weapon, enemy, bodyRes, context.tier, context);
+
+      // [BUG-032 fix] Explosive/plasma weapons against exdr=1 bodies (e.g. Reinforced Scout Strider turret)
+      // also evaluate real splash-vulnerable fatal parts (e.g. legs_2: AV2, 400 HP, exdr=0, fatal=True)!
+      const hasMedExp = Boolean(weapon.explosion && weapon.explosion.inner_damage >= 75);
+      if (t.altExplosivePartId && hasMedExp) {
+        const altBodyRes = simWeaponVsPart(weapon, enemy, t.altExplosivePartId, false, t.distance, simOpts, armorChains, context.faction, t.shieldPartId);
+        const sAltBody = scoreSingleTargetResult(weapon, enemy, altBodyRes, context.tier, context);
+        if (sAltBody > sBody) sBody = sAltBody;
+      }
+
+      // [BUG-032 fix] Heavy Devastator frontal AV4 ballistic shield physics:
+      // Explosive splash bypasses shield via Affected By Explosion (main AV2), AP4+ punches straight through AV4 shield,
+      // and heavy stagger (>=30) knocks shield aside; standard AP2/AP3 non-explosive rifles suffer shield obstruction.
+      if (t.hasBallisticShield && context.tier === 'medium' && sBody > 0) {
+        const maxAp = Math.max(proj.ap || 0, weapon.explosion ? (weapon.explosion.inner_ap || 0) : 0);
+        if (hasMedExp) sBody *= 1.24;
+        else if (maxAp >= 4 || (weapon.stun || 0) >= 30) sBody *= 1.14;
+        else sBody *= 0.85;
+      }
       const samePart = t.weakspotPartId === t.bodyPartId;
       const access = t.weakspotAccessibility !== undefined ? t.weakspotAccessibility : 1.0;
       // [BUG-027 fix]: frontal accessible weakspots (e.g. Harvester AV3 hip joint) grant partial frontal coverage to AP3 weapons
@@ -687,6 +717,7 @@
       && (ammoModel === 'infinite' || ammoModel === 'heat' || totalAmmo > 12);
 
     let shieldBreakTtk = null;
+    let shieldBreakScore = 0;
     const warpShip = enemyMap.get('warp_ship');
     if (warpShip && eligibleShieldBreaker) {
       const shieldPart = warpShip.parts.find(p => p.id === 'shield');
@@ -694,7 +725,10 @@
         const sRes = HD2Calc.simulateEngagement(weapon, warpShip, shieldPart, Object.assign({}, simOpts, { distance: 25 }));
         const breakShots = sRes && (sRes.shotsToBreakPart || sRes.shotsToKill);
         if (breakShots && breakShots > 0) {
-          const shotInterval = 60 / Math.max(1, weapon.fire_rate_rpm || 60);
+          let shotInterval = 60 / Math.max(1, weapon.fire_rate_rpm || 60);
+          // [BUG-031 fix] Semi-auto heavy sniper/marksman rifles cannot spam 400 RPM recoil-free on a shield
+          const isSemiHeavy = !sRes.isContinuous && (weapon.category === 'sniper' || weapon.category === 'marksman' || weapon.id === 'apw_1_anti_materiel_rifle') && (weapon.fire_rate_rpm || 0) >= 300;
+          if (isSemiHeavy) shotInterval = Math.max(shotInterval, 0.24);
           const hasCharge = weapon.charge_time_s && weapon.charge_time_s >= 0.5;
           let rawT = sRes.isContinuous
             ? breakShots * shotInterval + (hasCharge ? weapon.charge_time_s : 0)
@@ -706,6 +740,19 @@
             : Math.floor((breakShots - 1) / Math.max(1, weapon.mag_capacity));
           // Enforce realistic minimum engagement time (>= 0.8s) so 1-shot edge cases never display 0s
           shieldBreakTtk = Math.max(0.8, rawT + reloads * (sRes.effectiveReloadS || weapon.reload_time_s || 0));
+
+          // [BUG-031 fix] Steep non-linear exposure-time curve (0.8s -> 9.0, 1.5s -> 7.5, 2.84s -> 4.9)
+          // multiplied by per-shield ammo consumption cost (penalizes burning ~1 full mag per shield!)
+          const speedScore = 10.0 / (1 + Math.pow(shieldBreakTtk / 2.8, 1.75));
+          let ammoEffMult = 1.0;
+          if (ammoModel !== 'infinite' && ammoModel !== 'heat') {
+            const magFrac = breakShots / Math.max(1, weapon.mag_capacity || 1);
+            const totFrac = breakShots / Math.max(1, totalAmmo);
+            const magPen = magFrac > 0.65 ? clamp(1 - (magFrac - 0.65) * 0.45, 0.78, 1.0) : 1.0;
+            const totPen = totFrac > 0.10 ? clamp(1 - (totFrac - 0.10) * 1.4, 0.70, 1.0) : 1.0;
+            ammoEffMult = magPen * totPen;
+          }
+          shieldBreakScore = round1(clamp(speedScore * ammoEffMult, 1.5, 9.6));
         }
       }
     }
@@ -718,10 +765,16 @@
         : 7.4;
     }
 
+    // [BUG-031 fix] Tighter objective door-closer curve matching [BUG-030] (GL-21/CB-9/AC-8 ~9.2, GP-31 ~5.8, GR-8 ~4.4)
+    const doorAmmoCurve = ammoModel === 'infinite'
+      ? 0.58
+      : clamp(Math.pow(totalAmmo / 36, 0.28), 0.25, 1.0);
+    const doorTempoMult = (weapon.stationary_reload && (weapon.mag_capacity || 1) <= 1) ? 0.78 : 1.0;
+    const doorCloseScore = canCloseDoor ? round1(clamp(9.2 * doorAmmoCurve * doorTempoMult, 2.5, 9.2)) : 0;
+
     let routeBScore = 0;
-    if (canCloseDoor && shieldBreakTtk !== null) {
-      const speedScore = clamp(9.2 - shieldBreakTtk * 0.45, 2.5, 9.2);
-      routeBScore = round1(speedScore * (0.6 + 0.4 * sustainMult));
+    if (canCloseDoor && shieldBreakScore > 0) {
+      routeBScore = round1(shieldBreakScore * 0.55 + doorCloseScore * 0.45);
     }
 
     let score = 0;
@@ -762,7 +815,8 @@
       isPierceShield: isPierce,
       routeAScore: round1(routeAScore),
       shieldBreakTtk: shieldBreakTtk !== null ? Number(shieldBreakTtk.toFixed(2)) : null,
-      doorCloseScore: canCloseDoor ? round1(clamp(5.2 + 4.0 * sustainMult, 0, 9.2)) : 0
+      shieldBreakScore: round1(shieldBreakScore),
+      doorCloseScore
     };
   }
 
@@ -924,7 +978,7 @@
         canCloseDoor,
         isPierceShield: isPierce,
         routeAScore: round1(routeAScore),
-        doorCloseScore: canCloseDoor ? round1(clamp(5.6 * Math.min(1.25, capMult), 0, 7.2)) : 0,
+        doorCloseScore: canCloseDoor ? round1(clamp(4.6 * Math.min(1.25, capMult), 0, 5.8)) : 0,
         antiAir: tags.includes('anti_air') ? 2 : tags.includes('anti_air_light') ? 1 : 0,
         tags,
         notes: tagCfg.notes || ''
@@ -1004,11 +1058,11 @@
     const isPierce = !isAiSentry && tags.includes('pierce_shield_spawner');
     let routeAScore = 0;
     if (isPierce) {
-      if (st.category === 'eagle') routeAScore = clamp(7.8 * availMult, 0, 8.8);
-      else if (st.id === 'orbital_precision_strike' || st.id === 'orbital_gas_strike') routeAScore = clamp(8.2 * availMult, 0, 8.8);
-      else if (st.id === 'orbital_laser') routeAScore = 7.4;
+      if (st.category === 'eagle') routeAScore = clamp(7.8 * availMult, 0, 8.6);
+      else if (st.id === 'orbital_precision_strike' || st.id === 'orbital_gas_strike') routeAScore = clamp(7.0 * availMult, 0, 7.6);
+      else if (st.id === 'orbital_laser') routeAScore = 7.5;
       else if (st.id === 'portable_hellbomb') routeAScore = 8.4;
-      else routeAScore = clamp(7.4 * availMult, 0, 8.5);
+      else routeAScore = clamp(7.4 * availMult, 0, 8.4);
     }
 
     // [BUG-024 fix] Support faction-specific demolition overrides AND realistic multi-hole coverage for Terminids!
@@ -1073,7 +1127,8 @@
         canCloseDoor: (st.category === 'vehicle' || (st.category === 'sentry_defense' && tags.includes('stationary_defense'))) && demo >= 20 && !isNonLethal,
         isPierceShield: isPierce,
         routeAScore: round1(routeAScore),
-        shieldBreakTtk: tags.includes('shield_stripper') ? 1.5 : null,
+        shieldBreakTtk: tags.includes('shield_stripper') ? 1.0 : null,
+        shieldBreakScore: tags.includes('shield_stripper') ? 8.6 : 0,
         doorCloseScore: ((st.category === 'vehicle' || (st.category === 'sentry_defense' && tags.includes('stationary_defense'))) && demo >= 20 && !isNonLethal) ? round1(clamp(5.5 * availMult, 0, 7.5)) : 0,
         antiAir: tags.includes('anti_air') ? 2 : tags.includes('anti_air_light') ? 1 : 0,
         synergy: tagCfg.synergy || null,
@@ -1222,7 +1277,7 @@
         category: w.category,
         scores: {
           chaff: normalizeP95(row.rawChaff, p95Chaff, 1.05),
-          medium: normalizeP95(row.rawMedium, p95Medium, 1.08),
+          medium: normalizeP95(row.rawMedium, p95Medium, 0.90),
           antiTank: normalizeP95(row.rawAT, p95AT, 0.94),
           waveClear,
           demolition: demoInfo.score,
@@ -1236,6 +1291,7 @@
           isPierceShield: demoInfo.isPierceShield,
           routeAScore: demoInfo.routeAScore,
           shieldBreakTtk: demoInfo.shieldBreakTtk,
+          shieldBreakScore: demoInfo.shieldBreakScore,
           doorCloseScore: demoInfo.doorCloseScore,
           antiAir: getWeaponAntiAirRating(w),
           ergonomics: w.ergonomics || 50,
@@ -1278,6 +1334,7 @@
           const bestShieldTtk = linkedObjs
             .map(o => o.meta.shieldBreakTtk)
             .filter(v => v !== null);
+          const bestShieldScore = Math.max(...linkedObjs.map(o => o.meta.shieldBreakScore || 0));
           obj = {
             id: st.id,
             name_zh: st.name_zh,
@@ -1292,6 +1349,7 @@
               isPierceShield: linkedObjs.some(o => o.meta.isPierceShield),
               routeAScore: Math.max(...linkedObjs.map(o => o.meta.routeAScore || 0)),
               shieldBreakTtk: bestShieldTtk.length ? Math.min(...bestShieldTtk) : null,
+              shieldBreakScore: bestShieldScore,
               doorCloseScore: Math.max(...linkedObjs.map(o => o.meta.doorCloseScore || 0)),
               antiAir: Math.max(...linkedObjs.map(o => o.meta.antiAir || 0)),
               ergonomics: primaryLink.meta.ergonomics,
@@ -1429,10 +1487,10 @@
       const routeAItems = items.filter(i => i.meta && i.meta.isPierceShield && i.meta.routeAScore > 0);
       const routeA = aggregateDiminishing(routeAItems.map(i => i.meta.routeAScore));
 
-      // Route B: fastest shield breaker + best Demo>=20 door closer across ENTIRE loadout!
+      // [BUG-031 fix] Route B: best shield breaker (by shieldBreakScore combining steep TTK + ammo efficiency!) + best Demo>=20 door closer
       const shieldBreakers = items
-        .filter(i => i.meta && i.meta.shieldBreakTtk !== null && i.meta.shieldBreakTtk !== undefined)
-        .sort((a, b) => a.meta.shieldBreakTtk - b.meta.shieldBreakTtk);
+        .filter(i => i.meta && i.meta.shieldBreakTtk !== null && i.meta.shieldBreakTtk !== undefined && (i.meta.shieldBreakScore || 0) > 0)
+        .sort((a, b) => (b.meta.shieldBreakScore - a.meta.shieldBreakScore) || (a.meta.shieldBreakTtk - b.meta.shieldBreakTtk));
       const doorClosers = items
         .filter(i => i.meta && i.meta.canCloseDoor && i.meta.doorCloseScore > 0)
         .sort((a, b) => b.meta.doorCloseScore - a.meta.doorCloseScore);
@@ -1441,8 +1499,7 @@
       if (shieldBreakers.length > 0 && doorClosers.length > 0) {
         const bestBreaker = shieldBreakers[0];
         const bestCloser = doorClosers[0];
-        const shieldScore = clamp(9.8 - bestBreaker.meta.shieldBreakTtk * 0.50, 2.5, 9.8);
-        routeB = round1(shieldScore * 0.55 + bestCloser.meta.doorCloseScore * 0.45);
+        routeB = round1(bestBreaker.meta.shieldBreakScore * 0.55 + bestCloser.meta.doorCloseScore * 0.45);
       }
 
       // PLAN.md exact merge formula: min(10, max(A, B) + 0.30 * min(A, B))
