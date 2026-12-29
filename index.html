@@ -366,6 +366,17 @@
             <select id="m3-strat-3" data-strat-idx="3"></select>
           </div>
         </div>
+
+        <!-- Custom Saved Loadouts & Share URL Bar -->
+        <div class="m3-save-wrap">
+          <div class="m3-save-bar">
+            <input type="text" id="m3-save-name" maxlength="28" placeholder="為這套配裝命名（例：機器人七星穩刷）..." />
+            <button type="button" id="m3-save-btn" class="btn-secondary btn-xs">💾 儲存配裝</button>
+            <button type="button" id="m3-share-btn" class="btn-secondary btn-xs">🔗 複製分享連結</button>
+            <span id="m3-save-toast" class="m3-save-toast"></span>
+          </div>
+          <div id="m3-saved-list" class="m3-saved-list"></div>
+        </div>
       </div>
 
       <!-- Radar + Tactical Summary -->

@@ -392,7 +392,22 @@
       `);
     }
 
-    // Tactical Gaps
+    // [BUG-020] Three-part Tactical Commentary (Strengths + Playstyle Rhythm + Tiered Verdict)
+    const ts = ev.tacticalSummary;
+    if (ts) {
+      const strHtml = ts.strengths && ts.strengths.length > 0
+        ? `<div class="m3-strength-pills">${ts.strengths.map(s => `<span class="m3-strength-pill">⭐ ${s}</span>`).join('')}</div>`
+        : `<div style="font-size:0.8rem; color:var(--muted);">尚無單點超過 8.0 的突出長板（偏向平均型配置）</div>`;
+      blocks.push(`
+        <div class="m3-tactical-box">
+          <div class="m3-sum-label" style="margin-bottom:0;">🧭 實戰優勢與打法節奏</div>
+          ${strHtml}
+          <div class="m3-playstyle-tip">${ts.playstyleTip}</div>
+        </div>
+      `);
+    }
+
+    // Tactical Gaps / Tiered Verdict
     if (ev.gaps.length > 0) {
       blocks.push(`
         <div class="m3-alert m3-alert-warn">
@@ -400,10 +415,18 @@
           <ul>${ev.gaps.map(g => `<li>${g}</li>`).join('')}</ul>
         </div>
       `);
-    } else {
+    } else if (!d.demolitionMissing && ts && ts.tier === 'borderline' && ts.borderlineAxes.length > 0) {
+      const bList = ts.borderlineAxes.map(b => `${b.label} ${b.val.toFixed(1)}（參考 ${b.ref}）`).join('、');
+      blocks.push(`
+        <div class="m3-alert m3-alert-info">
+          <strong>✅ 八維均達實戰門檻，無致命短板！</strong>
+          <div style="margin-top:4px;">惟 <strong>${bList}</strong> 略低於此陣營高難參考線，遇到對應高壓戰況時建議注意站位節奏或與隊友互補。</div>
+        </div>
+      `);
+    } else if (!d.demolitionMissing) {
       blocks.push(`
         <div class="m3-alert m3-alert-good">
-          <strong>✅ 八維均達實戰門檻，無明顯單點短板！</strong>
+          <strong>🏆 陣營高難完全體輪廓：</strong>八維全面覆蓋此陣營高壓需求，可獨立應對絕大多數戰況！
         </div>
       `);
     }
@@ -511,29 +534,173 @@
     renderCatalogExplorer();
   }
 
+  const STORAGE_KEY = 'hd2_saved_loadouts_v1';
+  const FACTION_SHORT = { terminids: '蟲', automatons: '機', illuminate: '光' };
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  function showToast(msg, isWarn) {
+    const el = document.getElementById('m3-save-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isWarn ? '#fbbf24' : '#34d399';
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+
+  function getSavedLoadouts() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function setSavedLoadouts(arr) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    } catch (_) {}
+  }
+
+  function syncSelectorsFromState() {
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && Array.from(el.options).some(o => o.value === v)) el.value = v;
+    };
+    setVal('m3-faction', state.faction);
+    setVal('m3-aim', state.aimPreset);
+    setVal('m3-ship', state.shipUpgrades);
+    setVal('m3-primary', state.loadout.primaryId);
+    setVal('m3-secondary', state.loadout.secondaryId);
+    setVal('m3-throwable', state.loadout.throwableId);
+    setVal('m3-armor-weight', state.loadout.armorWeightId);
+    setVal('m3-armor-passive', state.loadout.armorPassiveId);
+    for (let i = 0; i < 4; i++) {
+      setVal(`m3-strat-${i}`, state.loadout.stratagemIds[i] || '');
+    }
+  }
+
+  function applyLoadoutPayload(p) {
+    if (!p) return;
+    if (p.faction) state.faction = p.faction;
+    if (p.aimPreset) state.aimPreset = p.aimPreset;
+    if (p.shipUpgrades) state.shipUpgrades = p.shipUpgrades;
+    state.overlayItemKey = null;
+    const ld = p.loadout || p;
+    state.loadout = {
+      primaryId: ld.primaryId || state.loadout.primaryId,
+      secondaryId: ld.secondaryId || state.loadout.secondaryId,
+      throwableId: ld.throwableId || state.loadout.throwableId,
+      armorWeightId: ld.armorWeightId || state.loadout.armorWeightId,
+      armorPassiveId: ld.armorPassiveId || state.loadout.armorPassiveId,
+      stratagemIds: Array.isArray(ld.stratagemIds)
+        ? [ld.stratagemIds[0] || '', ld.stratagemIds[1] || '', ld.stratagemIds[2] || '', ld.stratagemIds[3] || '']
+        : state.loadout.stratagemIds.slice()
+    };
+    syncSelectorsFromState();
+    renderMode3();
+  }
+
+  function renderSavedLoadouts() {
+    const wrap = document.getElementById('m3-saved-list');
+    if (!wrap) return;
+    const list = getSavedLoadouts();
+    if (!list.length) {
+      wrap.innerHTML = `<span class="m3-saved-empty">尚無已儲存配裝（命名後按「💾 儲存配裝」即可一鍵保存，或按「🔗 複製分享連結」跨裝置傳給手機／隊友）</span>`;
+      return;
+    }
+    wrap.innerHTML = list.map((item, idx) => `
+      <span class="m3-saved-chip">
+        <button type="button" class="m3-saved-load" data-load-idx="${idx}" title="點擊載入「${escapeHtml(item.name)}」">
+          <span class="m3-saved-fac">${FACTION_SHORT[item.faction] || '全'}</span>
+          <span>${escapeHtml(item.name)}</span>
+        </button>
+        <button type="button" class="m3-saved-del" data-del-idx="${idx}" title="刪除">×</button>
+      </span>
+    `).join('');
+
+    wrap.querySelectorAll('button[data-load-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const it = getSavedLoadouts()[Number(btn.dataset.loadIdx)];
+        if (!it) return;
+        applyLoadoutPayload(it);
+        const nameInp = document.getElementById('m3-save-name');
+        if (nameInp) nameInp.value = it.name;
+        showToast(`已載入「${it.name}」`);
+      });
+    });
+
+    wrap.querySelectorAll('button[data-del-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const arr = getSavedLoadouts();
+        const removed = arr.splice(Number(btn.dataset.delIdx), 1)[0];
+        setSavedLoadouts(arr);
+        renderSavedLoadouts();
+        if (removed) showToast(`已刪除「${removed.name}」`, true);
+      });
+    });
+  }
+
+  function encodeShareCode() {
+    const compact = {
+      f: state.faction,
+      a: state.aimPreset,
+      s: state.shipUpgrades,
+      p: state.loadout.primaryId,
+      se: state.loadout.secondaryId,
+      t: state.loadout.throwableId,
+      aw: state.loadout.armorWeightId,
+      ap: state.loadout.armorPassiveId,
+      st: state.loadout.stratagemIds
+    };
+    const json = JSON.stringify(compact);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function tryLoadFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('l');
+      if (!code) return false;
+      const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const obj = JSON.parse(new TextDecoder().decode(bytes));
+      applyLoadoutPayload({
+        faction: obj.f,
+        aimPreset: obj.a,
+        shipUpgrades: obj.s,
+        loadout: {
+          primaryId: obj.p,
+          secondaryId: obj.se,
+          throwableId: obj.t,
+          armorWeightId: obj.aw,
+          armorPassiveId: obj.ap,
+          stratagemIds: obj.st
+        }
+      });
+      // Switch to Mode 3 tab automatically when opening a shared loadout URL
+      const tab3 = document.querySelector('.tab-btn[data-mode="mode3"]');
+      if (tab3) tab3.click();
+      showToast('已從分享連結自動載入配裝！');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function applyPreset(presetKey) {
     const p = PRESETS[presetKey];
     if (!p) return;
-    state.faction = p.faction;
-    state.overlayItemKey = null;
-    state.loadout = {
-      primaryId: p.primaryId,
-      secondaryId: p.secondaryId,
-      throwableId: p.throwableId,
-      armorWeightId: p.armorWeightId,
-      armorPassiveId: p.armorPassiveId,
-      stratagemIds: p.stratagemIds.slice()
-    };
-    document.getElementById('m3-faction').value = state.faction;
-    document.getElementById('m3-primary').value = state.loadout.primaryId;
-    document.getElementById('m3-secondary').value = state.loadout.secondaryId;
-    document.getElementById('m3-throwable').value = state.loadout.throwableId;
-    document.getElementById('m3-armor-weight').value = state.loadout.armorWeightId;
-    document.getElementById('m3-armor-passive').value = state.loadout.armorPassiveId;
-    for (let i = 0; i < 4; i++) {
-      document.getElementById(`m3-strat-${i}`).value = state.loadout.stratagemIds[i] || '';
-    }
-    renderMode3();
+    applyLoadoutPayload(p);
   }
 
   function bindMode3Events() {
@@ -603,6 +770,60 @@
       state.catalog.search = e.target.value;
       renderCatalogExplorer();
     });
+
+    // [FEAT-001] Save loadout to localStorage & Copy Share URL
+    const saveBtn = document.getElementById('m3-save-btn');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', () => {
+        const inp = document.getElementById('m3-save-name');
+        const rawName = (inp && inp.value.trim()) || '';
+        const name = rawName || `${FACTION_SHORT[state.faction] || ''}配裝 ${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+        const list = getSavedLoadouts();
+        const entry = {
+          name,
+          faction: state.faction,
+          aimPreset: state.aimPreset,
+          shipUpgrades: state.shipUpgrades,
+          loadout: {
+            primaryId: state.loadout.primaryId,
+            secondaryId: state.loadout.secondaryId,
+            throwableId: state.loadout.throwableId,
+            armorWeightId: state.loadout.armorWeightId,
+            armorPassiveId: state.loadout.armorPassiveId,
+            stratagemIds: state.loadout.stratagemIds.slice()
+          }
+        };
+        const existIdx = list.findIndex(x => x.name === name);
+        if (existIdx >= 0) {
+          list[existIdx] = entry;
+          showToast(`已覆寫更新「${name}」`);
+        } else {
+          list.unshift(entry);
+          if (list.length > 20) list.pop();
+          showToast(`已儲存「${name}」`);
+        }
+        setSavedLoadouts(list);
+        if (inp) inp.value = '';
+        renderSavedLoadouts();
+      });
+    }
+
+    const shareBtn = document.getElementById('m3-share-btn');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async () => {
+        const code = encodeShareCode();
+        const base = window.location.href.split('?')[0].split('#')[0];
+        const url = `${base}?m=3&l=${code}`;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(url);
+            showToast('已複製配裝分享連結！');
+            return;
+          }
+        } catch (_) {}
+        window.prompt('請複製下方配裝分享連結：', url);
+      });
+    }
   }
 
   async function initMode3() {
@@ -611,7 +832,10 @@
     if (!ok) return;
     populateLoadoutSelectors();
     bindMode3Events();
-    renderMode3();
+    renderSavedLoadouts();
+    if (!tryLoadFromUrl()) {
+      renderMode3();
+    }
   }
 
   initMode3();

@@ -81,18 +81,18 @@
     },
     automatons: {
       chaff: [
-        { enemyId: 'trooper',        weakspotPartId: 'head', bodyPartId: 'torso', distance: 25, weight: 0.55 },
-        { enemyId: 'assault_raider', weakspotPartId: 'head', bodyPartId: 'torso', distance: 25, weight: 0.45 }
+        { enemyId: 'trooper',        weakspotPartId: 'head', bodyPartId: 'torso', distance: 35, weight: 0.55 },
+        { enemyId: 'assault_raider', weakspotPartId: 'head', bodyPartId: 'torso', distance: 35, weight: 0.45 }
       ],
       medium: [
-        { enemyId: 'heavy_devastator',         weakspotPartId: 'head',      bodyPartId: 'torso',         distance: 30, weight: 0.40 },
-        { enemyId: 'reinforced_scout_strider', weakspotPartId: 'rockets_4', bodyPartId: 'turret_system', distance: 30, weight: 0.35 },
-        { enemyId: 'berserker',                weakspotPartId: 'head',      bodyPartId: 'stomach',       distance: 15, weight: 0.25 }
+        { enemyId: 'heavy_devastator',         weakspotPartId: 'head',      bodyPartId: 'torso',         distance: 40, weight: 0.40, weakspotAccessibility: 0.60 },
+        { enemyId: 'reinforced_scout_strider', weakspotPartId: 'rockets_4', bodyPartId: 'turret_system', distance: 40, weight: 0.35, weakspotAccessibility: 0.70 },
+        { enemyId: 'berserker',                weakspotPartId: 'head',      bodyPartId: 'stomach',       distance: 20, weight: 0.25, weakspotAccessibility: 0.85 }
       ],
       antiTank: [
-        { enemyId: 'hulk_bruiser',     weakspotPartId: 'head',            bodyPartId: 'main',         distance: 30, weight: 0.40, weakspotAccessibility: 0.90 },
-        { enemyId: 'annihilator_tank', weakspotPartId: 'turret_heatsink', bodyPartId: 'turret_front', distance: 45, weight: 0.30, weakspotAccessibility: 0.30 },
-        { enemyId: 'factory_strider',  weakspotPartId: 'belly_panels_2',  bodyPartId: 'head_armor',   twoStageOuterId: 'head_armor', distance: 45, weight: 0.30, weakspotAccessibility: 0.30 }
+        { enemyId: 'hulk_bruiser',     weakspotPartId: 'head',            bodyPartId: 'main',         distance: 35, weight: 0.40, weakspotAccessibility: 0.85 },
+        { enemyId: 'annihilator_tank', weakspotPartId: 'turret_heatsink', bodyPartId: 'turret_front', distance: 55, weight: 0.30, weakspotAccessibility: 0.30 },
+        { enemyId: 'factory_strider',  weakspotPartId: 'belly_panels_2',  bodyPartId: 'head_armor',   twoStageOuterId: 'head_armor', distance: 55, weight: 0.30, weakspotAccessibility: 0.30 }
       ]
     },
     illuminate: {
@@ -105,8 +105,8 @@
         { enemyId: 'fleshmob',          weakspotPartId: 'main',    bodyPartId: 'main',        distance: 20, weight: 0.30 }
       ],
       antiTank: [
-        { enemyId: 'harvester', weakspotPartId: 'left_hip_joint', bodyPartId: 'chassis', distance: 40, weight: 0.60, weakspotAccessibility: 0.85 },
-        { enemyId: 'stingray',  weakspotPartId: 'main',           bodyPartId: 'main',    distance: 50, weight: 0.40, weakspotAccessibility: 1.0 }
+        { enemyId: 'harvester', weakspotPartId: 'left_hip_joint', bodyPartId: 'left_hip_joint', shieldPartId: 'shield', distance: 40, weight: 0.65, weakspotAccessibility: 1.0 },
+        { enemyId: 'stingray',  weakspotPartId: 'main',           bodyPartId: 'main',                                   distance: 55, weight: 0.35, weakspotAccessibility: 1.0 }
       ]
     }
   };
@@ -115,6 +115,8 @@
   const LOCK_MEDIUM_PLUS_IDS = new Set(['sta_x3_w_a_s_p_launcher_m1', 'faf_14_spear']);
   // Lock-on spiral / center-of-mass homing weapons (cannot snipe pinpoint eyes/joints)
   const HOMING_CENTER_MASS_IDS = new Set(['sta_x3_w_a_s_p_launcher_m1', 'sta_x3_w_a_s_p_launcher_m2', 'faf_14_spear']);
+  // [BUG-021 & BUG-023] Lock-on weapons that cannot aim into Bug Holes or Warp Ship doorways
+  const CANNOT_AIM_SPAWNER_DOOR_IDS = new Set(['faf_14_spear', 'sta_x3_w_a_s_p_launcher_m1', 'sta_x3_w_a_s_p_launcher_m2']);
   // Guided anti-air launchers whose Wiki initial launch velocity is low before motor acceleration
   const GUIDED_AA_IDS = new Set(['faf_14_spear', 'sta_x3_w_a_s_p_launcher_m1', 'mls_4x_commando']);
 
@@ -161,23 +163,45 @@
   }
 
   /**
-   * Simulate weapon vs a single benchmark part (handling two-stage armor chains + short-range engagement clamp).
+   * Simulate weapon vs a single benchmark part (handling two-stage armor chains,
+   * faction-aware ranged combat physics, Stingray intercept speed, and Illuminate Harvester energy shield).
+   * [BUG-022 fix]: creates authentic 3-faction weapon differentiation purely from combat physics!
    */
-  function simWeaponVsPart(weapon, enemy, partId, useTwoStage, distance, simOpts, armorChains) {
+  function simWeaponVsPart(weapon, enemy, partId, useTwoStage, distance, simOpts, armorChains, faction, shieldPartId) {
     const part = enemy.parts.find(p => p.id === partId) || enemy.parts[0];
     if (!part) return null;
-    const maxR = weapon.projectile && weapon.projectile.max_range_m;
+    const proj = weapon.projectile || {};
+    const maxR = proj.max_range_m;
     let simDist = distance;
     let rangePenalty = 1.0;
+
     if (maxR && distance > maxR) {
-      // Short-range weapons (flamethrowers 20m, arc 35m) close distance in combat,
-      // but suffer a realistic engagement-risk penalty (steeper against distant/flying targets).
+      // Short-range weapons (flamethrowers 20m, arc 35m) face much steeper approach risk against
+      // ranged Automaton laser/rocket gunlines than against melee Terminids!
       simDist = Math.max(5, maxR - 2);
       const deficit = distance - maxR;
-      rangePenalty = clamp(1 - deficit * 0.022, 0.28, 0.85);
-      // Flying targets (Stingray) are nearly unreachable for <=20m flamethrowers
-      if (enemy.id === 'stingray' && maxR <= 25) rangePenalty = 0.08;
+      if (faction === 'automatons') {
+        rangePenalty = clamp(1 - deficit * 0.048, 0.15, 0.52);
+      } else {
+        rangePenalty = clamp(1 - deficit * 0.022, 0.28, 0.85);
+      }
+      // Flying targets (Stingray) are nearly unreachable for <=25m flamethrowers
+      if (enemy.id === 'stingray' && maxR <= 25) rangePenalty = 0.06;
     }
+
+    // Wide-spread multi-pellet buckshot shotguns lose effective hit density in 35~55m Automaton gunfights
+    if (faction === 'automatons' && weapon.category === 'shotgun' && (proj.pellets || 1) >= 6 && distance >= 30) {
+      rangePenalty *= (distance >= 40 ? 0.58 : 0.72);
+    }
+
+    // Fast strafing jet (Stingray): slow unguided rockets/grenades are hard to lead compared to high-vel AP3/AP4 or guided AA
+    if (enemy.id === 'stingray' && !GUIDED_AA_IDS.has(weapon.id)) {
+      const vel = proj.initial_velocity_ms || 0;
+      if (vel > 0 && vel < 260) {
+        rangePenalty *= clamp(vel / 320, 0.30, 0.70);
+      }
+    }
+
     const opts = Object.assign({}, simOpts, { distance: simDist });
     let res = null;
     if (useTwoStage) {
@@ -187,6 +211,40 @@
       }
     }
     if (!res) res = HD2Calc.simulateEngagement(weapon, enemy, part, opts);
+
+    // [BUG-022 fix] Illuminate Harvester 1500 HP Energy Shield absorbs overflow damage of the breaking shot!
+    // Must strip shield FIRST, then damage the hip joint / chassis -> favors high-RPM AP3/AP4 shield-melters
+    // (MG-43, MG-206, LAS-98, AC-8, M-1000) over slow 1-shot AT rockets (GR-8, Spear, Quasar, EAT-17).
+    if (res && res.shotsToKill && shieldPartId) {
+      const shieldPart = enemy.parts.find(p => p.id === shieldPartId);
+      if (shieldPart) {
+        const sRes = HD2Calc.simulateEngagement(weapon, enemy, shieldPart, opts);
+        const shieldShots = sRes && (sRes.shotsToBreakPart || sRes.shotsToKill);
+        if (shieldShots && shieldShots > 0) {
+          const totalShots = shieldShots + res.shotsToKill;
+          const ammoModel = weapon.ammo_model || 'standard';
+          const shotGap = 60 / Math.max(1, weapon.fire_rate_rpm || 60);
+          let effCharge = weapon.charge_time_s || 0;
+          if (weapon.id === 'plas_45_epoch_m1') effCharge = 2.0;
+          else if (weapon.id === 'plas_101_purifier_m2' || weapon.id === 'plas_15_loyalist_m2') effCharge = 1.0;
+          const effMag = (weapon.id === 'sta_x3_w_a_s_p_launcher_m2') ? 1 : Math.max(1, weapon.mag_capacity || 1);
+          const combinedNoRel = res.isContinuous
+            ? (totalShots * shotGap + effCharge)
+            : (Math.max(0, totalShots - 1) * Math.max(shotGap, effCharge) + effCharge);
+          const reloads = (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed || weapon.reload_time_s === 0)
+            ? 0
+            : Math.floor((totalShots - 1) / effMag);
+          const combinedWithRel = combinedNoRel + reloads * (res.effectiveReloadS || weapon.reload_time_s || 0);
+          res = Object.assign({}, res, {
+            shotsToKill: totalShots,
+            ttkNoReload: combinedNoRel,
+            ttkWithReload: combinedWithRel,
+            _shieldShots: shieldShots
+          });
+        }
+      }
+    }
+
     if (res) res._rangePenalty = rangePenalty;
     return res;
   }
@@ -267,10 +325,11 @@
 
     // 1. Real kill time (including reloads, expendable tube-swap/cooldown, and charge-per-shot!)
     let killTime = res.ttkWithReload !== null ? res.ttkWithReload : (res.ttkNoReload !== null ? res.ttkNoReload : 0);
-    // Charged alternate fire modes whose Wiki charge[0] was tap-fire threshold (0.01s)
+    // Charged alternate fire modes whose Wiki charge[0] was tap-fire threshold (0.01s) or under-reported full-charge
     let effChargeS = weapon.charge_time_s || 0;
     if (weapon.id === 'plas_101_purifier_m2' || weapon.id === 'plas_15_loyalist_m2') effChargeS = 1.0;
-    else if (weapon.id === 'plas_45_epoch_m2') effChargeS = 1.6;
+    else if (weapon.id === 'plas_45_epoch_m1') effChargeS = 2.0;
+    else if (weapon.id === 'plas_45_epoch_m2') effChargeS = 1.0;
     const hasCharge = effChargeS >= 0.4;
 
     // Effective mag capacity (W.A.S.P. artillery mode fires the whole 7-rocket pod as 1 salvo!)
@@ -401,29 +460,37 @@
       return ((kpsNorm * 0.45) + (magNorm * 0.30 + sustainNorm * 0.25) * speedGate) * rangePen * closeSelfRiskPen * sidearmChaffScale;
     }
     if (tier === 'medium') {
-      const speedGate = clamp(kps / 0.35, 0.15, 1.0);
-      const medSlowPenalty = killTime > 3.5 ? (1 / (1 + (killTime - 3.5) * 0.14)) : 1.0;
+      // [BUG-019 fix]: independent [0..1] normalization (55% KPS / 22.5% Mag / 22.5% Sustain)
+      // so high-ammo AP3 assault rifles (BR-14, MA5C, AR-32) stay cleanly below dedicated AP4 / heavy-burst elite killers (AC-8, APW-1, R-36, JAR-5).
+      const kpsNorm = clamp(Math.pow(kps / 2.2, 0.78), 0, 1.35);
+      const magNorm = clamp(Math.pow(killsPerMag / 16, 0.50), 0, 1.20);
+      const sustainNorm = clamp(Math.pow(resupplyKills / 55, 0.48), 0, 1.20);
+      const speedGate = clamp(kps / 0.38, 0.14, 1.0);
+      const medSlowPenalty = killTime > 2.4 ? (1 / (1 + (killTime - 2.4) * 0.16)) : 1.0;
       const lowAmmoPenalty = (effMagCap === 1 && resupplyKills < 8) ? 0.58 : 1.0;
-      return ((Math.pow(kps, 0.85) * 0.50) + (magFactor * 0.25 + sustainFactor * 0.25) * speedGate) * medSlowPenalty * lowAmmoPenalty * rangePen;
+      return ((kpsNorm * 0.55) + (magNorm * 0.225 + sustainNorm * 0.225) * speedGate) * medSlowPenalty * lowAmmoPenalty * rangePen;
     }
-    // [BUG-002, BUG-009 & BUG-014 fix] antiTank:
-    // Balance burst stopping power + sustained cycle + gated sustain.
-    // Exposure penalty applies ONLY to sustained multi-shot/beam weapons (shotsToKill >= 4 or continuous beam > 6.5s),
-    // NOT to 1-2 shot peek-and-shoot AT launchers (Quasar, RR, Spear, EAT-17).
-    const firstKillSpeed = 1 / (Math.min(killTime, 35) + 2.5);
-    const sustainedCycleSpeed = 1 / (Math.min(Math.max(1.2, cycleTime), 45) + 3.0);
-    const atSpeedScore = firstKillSpeed * 0.48 + sustainedCycleSpeed * 0.52;
-    const atSpeedGate = clamp(firstKillSpeed / 0.16, 0.25, 1.0);
+    // [BUG-002, BUG-009, BUG-014 & BUG-022 fix] antiTank:
+    // Balance burst stopping power + sustained cycle + capped AT sustain.
+    // Exposure penalty tracks time + magazine fraction (NOT raw bullet count so high-RPM MGs aren't punished for firing 20 small rounds in 2s!).
+    const firstKillSpeed = 1 / (Math.min(killTime, 35) + 2.2);
+    const sustainedCycleSpeed = 1 / (Math.min(Math.max(1.2, cycleTime), 45) + 2.8);
+    const atSpeedScore = firstKillSpeed * 0.54 + sustainedCycleSpeed * 0.46;
+    const atSpeedGate = clamp(firstKillSpeed / 0.17, 0.25, 1.0);
+    const magsUsed = (ammoModel === 'infinite' || ammoModel === 'heat') ? 0.5 : (res.shotsToKill / effMagCap);
     let atSlowGate = 1.0;
     if (res.isContinuous && killTime > 6.5) {
       atSlowGate = 1 / (1 + (killTime - 6.5) * 0.12);
-    } else if (res.shotsToKill >= 4) {
-      const timePen = killTime > 3.0 ? (1 / (1 + (killTime - 3.0) * 0.15)) : 1.0;
-      const shotPen = res.shotsToKill >= 6 ? (1 / (1 + (res.shotsToKill - 5) * 0.08)) : 1.0;
-      atSlowGate = timePen * shotPen;
+    } else if (killTime > 3.2 && (magsUsed >= 0.75 || res.shotsToKill >= 4)) {
+      const timePen = 1 / (1 + (killTime - 3.2) * 0.16);
+      const magPen = magsUsed > 1.0 ? (1 / (1 + (magsUsed - 1.0) * 0.35)) : 1.0;
+      atSlowGate = timePen * magPen;
     }
+    // Cap AT sustain log curve at 12 kills/resupply so high-spare AP5 rifles don't eclipse 1-shot AP6/AP7 launchers
+    const atSustainFactor = Math.log1p(Math.min(resupplyKills, 12));
+    const atMagFactor = Math.log1p(Math.min(killsPerMag, 6));
     const atRangeBonus = (weapon.slot === 'secondary' && (weapon.projectile.initial_velocity_ms || 0) < 80) ? 0.80 : 1.0;
-    return ((Math.pow(atSpeedScore, 0.76) * 2.25) + (magFactor * 0.08 + sustainFactor * 0.22) * atSpeedGate) * atSlowGate * rangePen * atRangeBonus;
+    return ((Math.pow(atSpeedScore, 0.80) * 2.45) + (atMagFactor * 0.07 + atSustainFactor * 0.18) * atSpeedGate) * atSlowGate * rangePen * atRangeBonus;
   }
 
   /**
@@ -454,8 +521,8 @@
       const w = t.weight || 1;
       totalWeight += w;
 
-      const weakRes = simWeaponVsPart(weapon, enemy, t.weakspotPartId, false, t.distance, simOpts, armorChains);
-      const bodyRes = simWeaponVsPart(weapon, enemy, t.bodyPartId, Boolean(t.twoStageOuterId), t.distance, simOpts, armorChains);
+      const weakRes = simWeaponVsPart(weapon, enemy, t.weakspotPartId, false, t.distance, simOpts, armorChains, context.faction, t.shieldPartId);
+      const bodyRes = simWeaponVsPart(weapon, enemy, t.bodyPartId, Boolean(t.twoStageOuterId), t.distance, simOpts, armorChains, context.faction, t.shieldPartId);
 
       const sWeak = scoreSingleTargetResult(weapon, enemy, weakRes, context.tier, context);
       const sBody = scoreSingleTargetResult(weapon, enemy, bodyRes, context.tier, context);
@@ -579,30 +646,43 @@
   /**
    * Weapon Demolition score (faction-specific + Illuminate Warp Ship Route A/B metadata).
    * [BUG-009 fix]: Closing Bug Holes / Fab Vents / Warp Ship Doors requires EXPLOSIVE Demo >= 20 or Demo >= 30!
-   * Pure bullet/beam/arc Demo 20 (LAS-98, APW-1, ARC-3, GL-52) can ONLY open cargo containers, NOT close spawners!
-   * [BUG-010 fix]: Illuminate Warp Ship shield is non-fatal (fatal=false), so read `shotsToBreakPart` instead of `shotsToKill`!
+   * [BUG-010 & BUG-021 fix]: Illuminate Warp Ship shield-break reads `shotsToBreakPart` AND excludes low-ammo heavy AT
+   * launchers / lock-on missiles (Spear, RR, Ultimatum, W.A.S.P.) from fake "0s shield breaker" or door-shooting roles!
+   * [BUG-023 fix]: Distinct 3-faction demolition profiles:
+   * - Terminids: high-ammo multi-hole sustain (75%) + Titan hole Demo>=40 (25%)
+   * - Automatons: long-range direct anti-fabricator launchers (Demo>=40 / AP5+Demo30) > close vent-only explosives, + Demo>=50 tower bonus
+   * - Illuminate: Route A shield-piercers + Route B rapid shield-breakers & aimable door-closers (W.A.S.P. & Spear excluded)
    */
   function computeWeaponDemolition(weapon, faction, enemyMap, simOpts, pierceShieldSet) {
     const demo = weapon.demo || 0;
+    const proj = weapon.projectile || {};
+    const ap = Math.max(proj.ap || 0, weapon.explosion ? (weapon.explosion.inner_ap || 0) : 0);
     const hasExp = Boolean(weapon.explosion && weapon.explosion.inner_damage > 0);
     const canCloseSpawner = (hasExp && demo >= 20) || demo >= 30;
+    const cannotAimDoor = CANNOT_AIM_SPAWNER_DOOR_IDS.has(weapon.id);
+    const isWasp = weapon.id === 'sta_x3_w_a_s_p_launcher_m1' || weapon.id === 'sta_x3_w_a_s_p_launcher_m2';
     const isPierce = pierceShieldSet.has(weapon.id) || demo >= 50;
-    const totalAmmo = weapon.ammo_model === 'infinite'
+    const ammoModel = weapon.ammo_model || 'standard';
+    const totalAmmo = ammoModel === 'infinite'
       ? 99
-      : (weapon.ammo_model === 'expendable' ? weapon.mag_capacity : (weapon.mag_capacity + (weapon.spare_rounds || 0)));
+      : (ammoModel === 'expendable' ? weapon.mag_capacity : (weapon.mag_capacity + (weapon.spare_rounds || 0)));
     const sustainMult = clamp(Math.log1p(totalAmmo) / Math.log1p(30), 0.35, 1.0);
 
-    // [BUG-010 fix] Illuminate Warp Ship shield-break TTK using `shotsToBreakPart`!
+    // [BUG-021 fix] Only sustained/practical weapons are eligible Route B Warp Ship shield-breakers
+    // (exclude lock-on missiles, expendables, and <=12 total-shot heavy AT launchers like Spear/RR/Ultimatum/GP-31).
+    const eligibleShieldBreaker = !cannotAimDoor
+      && ammoModel !== 'expendable'
+      && (ammoModel === 'infinite' || ammoModel === 'heat' || totalAmmo > 12);
+
     let shieldBreakTtk = null;
     const warpShip = enemyMap.get('warp_ship');
-    if (warpShip) {
+    if (warpShip && eligibleShieldBreaker) {
       const shieldPart = warpShip.parts.find(p => p.id === 'shield');
       if (shieldPart) {
         const sRes = HD2Calc.simulateEngagement(weapon, warpShip, shieldPart, Object.assign({}, simOpts, { distance: 25 }));
         const breakShots = sRes && (sRes.shotsToBreakPart || sRes.shotsToKill);
         if (breakShots && breakShots > 0) {
           const shotInterval = 60 / Math.max(1, weapon.fire_rate_rpm || 60);
-          const ammoModel = weapon.ammo_model || 'standard';
           const hasCharge = weapon.charge_time_s && weapon.charge_time_s >= 0.5;
           let rawT = sRes.isContinuous
             ? breakShots * shotInterval + (hasCharge ? weapon.charge_time_s : 0)
@@ -612,12 +692,13 @@
           const reloads = (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed || weapon.reload_time_s === 0)
             ? 0
             : Math.floor((breakShots - 1) / Math.max(1, weapon.mag_capacity));
-          shieldBreakTtk = rawT + reloads * (sRes.effectiveReloadS || weapon.reload_time_s || 0);
+          // Enforce realistic minimum engagement time (>= 0.8s) so 1-shot edge cases never display 0s
+          shieldBreakTtk = Math.max(0.8, rawT + reloads * (sRes.effectiveReloadS || weapon.reload_time_s || 0));
         }
       }
     }
 
-    const canCloseDoor = canCloseSpawner;
+    const canCloseDoor = canCloseSpawner && !cannotAimDoor;
     let routeAScore = 0;
     if (isPierce) {
       routeAScore = weapon.id === 'gp_20_ultimatum' ? 7.0
@@ -633,21 +714,26 @@
 
     let score = 0;
     if (faction === 'terminids') {
-      const cannotClearRegularHoles = (weapon.id === 'faf_14_spear');
-      const holeAmmoScale = weapon.ammo_model === 'infinite'
-        ? 0.65
-        : clamp(Math.log1p(totalAmmo) / Math.log1p(35), 0.15, 1.0) * (totalAmmo <= 6 ? 0.55 : 1.0);
-      const holePart = (!cannotClearRegularHoles && canCloseSpawner) ? (7.5 * holeAmmoScale) : 0;
-      const titanPart = demo >= 40 ? (2.5 * (0.65 + 0.35 * sustainMult)) : 0;
+      // Terminids: multi-hole nests heavily reward high-ammo explosive sustain; low-ammo AT launchers penalized
+      const holeAmmoScale = ammoModel === 'infinite'
+        ? 0.62
+        : clamp(Math.log1p(totalAmmo) / Math.log1p(40), 0.15, 1.0) * (totalAmmo <= 8 ? 0.50 : 1.0);
+      const holePart = canCloseDoor ? (7.5 * holeAmmoScale) : 0;
+      const titanPart = (!isWasp && demo >= 40) ? (2.5 * (0.65 + 0.35 * sustainMult)) : 0;
       score = holePart + titanPart;
     } else if (faction === 'automatons') {
-      const fabPart = demo >= 40 ? (7.4 * (0.50 + 0.50 * sustainMult))
-        : demo >= 30 ? (6.0 * (0.50 + 0.50 * sustainMult))
-        : canCloseSpawner ? (4.4 * (0.50 + 0.50 * sustainMult))
-        : 0;
-      const towerPart = demo >= 50 ? 2.6 : 0;
+      // Automatons: long-range direct anti-fabricator launchers (Demo>=40, or AP5+Demo>=30 like Quasar/EAT/Commando/Spear)
+      // destroy fabricators from any angle at 150~300m, clearly outscoring vent-only explosives!
+      const canDirectSnipeFab = !isWasp && (demo >= 40 || (ap >= 5 && demo >= 30 && !cannotAimDoor) || weapon.id === 'faf_14_spear');
+      const fabPart = canDirectSnipeFab
+        ? (7.6 * (0.58 + 0.42 * sustainMult))
+        : canCloseDoor
+          ? (4.8 * (0.50 + 0.50 * sustainMult))
+          : 0;
+      const towerPart = (!isWasp && demo >= 50) ? 2.4 : 0;
       score = fabPart + towerPart;
     } else {
+      // Illuminate: Warp Ship Route A (pierce shield) + Route B (rapid shield strip + aimable door close)
       score = Math.min(10, Math.max(routeAScore, routeBScore) + 0.30 * Math.min(routeAScore, routeBScore));
       if (score === 0 && canCloseDoor) score = round1(3.6 * sustainMult);
     }
@@ -659,7 +745,7 @@
       isPierceShield: isPierce,
       routeAScore: round1(routeAScore),
       shieldBreakTtk: shieldBreakTtk !== null ? Number(shieldBreakTtk.toFixed(2)) : null,
-      doorCloseScore: canCloseDoor ? round1(clamp(5.5 + 4.0 * sustainMult, 0, 9.5)) : 0
+      doorCloseScore: canCloseDoor ? round1(clamp(5.2 + 4.0 * sustainMult, 0, 9.2)) : 0
     };
   }
 
@@ -932,11 +1018,12 @@
       },
       meta: {
         demo: isAiSentry ? 0 : demo,
-        canCloseDoor: !isAiSentry && demo >= 20 && !isNonLethal,
+        // [BUG-021 fix] Orbitals/Eagles don't shoot into Warp Ship doorways (Route B); only manual emplacements/vehicles do.
+        canCloseDoor: (st.category === 'vehicle' || (st.category === 'sentry_defense' && tags.includes('stationary_defense'))) && demo >= 20 && !isNonLethal,
         isPierceShield: isPierce,
         routeAScore: round1(routeAScore),
         shieldBreakTtk: tags.includes('shield_stripper') ? 1.5 : null,
-        doorCloseScore: (!isAiSentry && demo >= 20 && !isNonLethal) ? round1(clamp(5.5 * availMult, 0, 7.5)) : 0,
+        doorCloseScore: ((st.category === 'vehicle' || (st.category === 'sentry_defense' && tags.includes('stationary_defense'))) && demo >= 20 && !isNonLethal) ? round1(clamp(5.5 * availMult, 0, 7.5)) : 0,
         antiAir: tags.includes('anti_air') ? 2 : tags.includes('anti_air_light') ? 1 : 0,
         synergy: tagCfg.synergy || null,
         tags,
@@ -1028,6 +1115,7 @@
       const weaponSupMult = (w.requires_backpack ? 1.0 : supplySustainMult);
 
       const baseCtx = {
+        faction,
         expendableCooldownS: expCd,
         expendableTubes: expTubes,
         supplySustainMult: weaponSupMult
@@ -1083,7 +1171,7 @@
         category: w.category,
         scores: {
           chaff: normalizeP95(row.rawChaff, p95Chaff, 1.05),
-          medium: normalizeP95(row.rawMedium, p95Medium, 0.94),
+          medium: normalizeP95(row.rawMedium, p95Medium, 1.08),
           antiTank: normalizeP95(row.rawAT, p95AT, 0.94),
           waveClear,
           demolition: demoInfo.score,
@@ -1495,6 +1583,58 @@
       gaps.push(`脆皮高風險配置（生存 ${axes.survivability} vs 陣營參考 ${refAxes.survivability}）${heavyFireFaction}`);
     }
 
+    // ==================== [BUG-020] THREE-PART TACTICAL COMMENTARY ====================
+    const STRENGTH_TEXT = {
+      chaff:          '雜兵海持續收割極順手',
+      medium:         '精英／中甲壓制力強',
+      antiTank:       '重甲點名天花板',
+      waveClear:      '危機洗地救場極穩',
+      demolition:     '掃蕩據點與拆巢效率高',
+      cc:             '控場打斷與保排能力強',
+      mobilityEscape: '拉打轉場與脫戰極靈活',
+      survivability:  '正面抗壓與容錯率極高'
+    };
+    const strengths = AXES
+      .map(a => ({ id: a.id, label: a.label, val: axes[a.id], ref: refAxes[a.id] || 6.0, margin: axes[a.id] - (refAxes[a.id] || 6.0) }))
+      .filter(x => x.val >= 8.0 || x.margin >= 1.2)
+      .sort((a, b) => (b.val - a.val) || (b.margin - a.margin))
+      .slice(0, 3)
+      .map(x => `${x.label} ${x.val.toFixed(1)}（${STRENGTH_TEXT[x.id]}）`);
+
+    const borderlineAxes = AXES
+      .map(a => ({ id: a.id, label: a.label, val: axes[a.id], ref: refAxes[a.id] || 6.0, diff: (refAxes[a.id] || 6.0) - axes[a.id] }))
+      .filter(x => x.val >= 4.5 && x.diff >= 1.0 && x.diff < 2.2)
+      .sort((a, b) => b.diff - a.diff);
+
+    // Synthesize concrete 1~2 sentence playstyle rhythm tip from top axes + weakest relative axis
+    let playstyleTip = '';
+    if (axes.mobilityEscape >= 7.5 && axes.survivability < 6.0) {
+      playstyleTip = '偏向「高機動游擊拉打」節奏：善用速度與脫戰手段繞點清據點，切忌原地硬剛火力線。';
+    } else if (axes.antiTank >= 8.2 && axes.waveClear < 6.2) {
+      playstyleTip = '偏向「中遠距點名重甲／精英」節奏：單體收頭極強但範圍洗地偏中下，增援潮壓近前建議先拉開距離或架設掩體，避免陷入貼臉混戰。';
+    } else if (axes.waveClear >= 8.2 && axes.antiTank < 6.5) {
+      playstyleTip = '偏向「清潮壓制／護航主力」節奏：專責把蟲洞噴發或空降海按死，遇到超重甲單位時交給反坦隊友收頭最有效率。';
+    } else if (axes.survivability >= 7.8 && axes.cc >= 6.5) {
+      playstyleTip = '偏向「正面陣地坦控」節奏：可頂在隊伍前線控場扛壓，為隊友爭取輸出與換彈空間。';
+    } else if (axes.demolition >= 8.0 && axes.chaff >= 6.5) {
+      playstyleTip = '偏向「快速推點拆據點」節奏：能穩定自理巡邏隊並迅速掃平巢穴／據點，適合帶節奏推進支線與主線目標。';
+    } else if (axes.antiTank >= 7.5 && axes.waveClear >= 7.5) {
+      playstyleTip = '攻防與救場兼備的「全能前線核心」節奏：重甲與大波增援都能獨立應對，只要控好冷卻與彈藥節奏即可穩推高難。';
+    } else {
+      playstyleTip = '偏向「團隊補位／靈活協同」節奏：配合隊友火力互補、依戰況控好交戰距離與戰備冷卻最穩妥。';
+    }
+
+    const summaryTier = (gaps.length > 0 || demolitionMissing)
+      ? 'gaps'
+      : (borderlineAxes.length > 0 ? 'borderline' : 'complete');
+
+    const tacticalSummary = {
+      strengths,
+      playstyleTip,
+      tier: summaryTier,
+      borderlineAxes
+    };
+
     return {
       faction,
       aimPreset: scored.aimPreset,
@@ -1519,7 +1659,8 @@
         synergyNotes
       },
       archetypes,
-      gaps
+      gaps,
+      tacticalSummary
     };
   }
 
