@@ -377,7 +377,7 @@
     // Ensure realistic inter-target firing/charge/reload cycle across ALL tiers
     const perShotCycle = res.isContinuous ? 0.15 : Math.max(0.08, shotInterval, hasCharge ? effChargeS : 0);
     const singleShotReloadCycle = (effMagCap === 1 && ammoModel === 'standard')
-      ? ((res.effectiveReloadS || 0) + (hasCharge ? effChargeS : 0) + 0.35)
+      ? ((res.effectiveReloadS || 0) + (hasCharge ? effChargeS : 0) + (weapon.stationary_reload ? 0.35 : 0))
       : 0;
     cycleTime = Math.max(cycleTime, perShotCycle, singleShotReloadCycle);
 
@@ -417,7 +417,7 @@
     const isSemiPrecision = !res.isContinuous && multiMult <= 1.15 && (
       weapon.category === 'marksman'
       || weapon.category === 'sniper'
-      || ((weapon.fire_rate_rpm || 0) <= 380 && effMagCap <= 25)
+      || ((weapon.fire_rate_rpm || 0) <= 180 && effMagCap <= 16)
     );
     const isHighCapSweep = (weapon.slot === 'support' && (effMagCap >= 100 || proj.damage_type === 'Spray' || proj.damage_type === 'Beam'));
     const baseChaffSwitch = isSemiPrecision ? 0.52 : (isHighCapSweep ? 0.17 : 0.22);
@@ -471,24 +471,38 @@
       return ((kpsNorm * 0.45) + (magNorm * 0.30 + sustainNorm * 0.25) * speedGate) * rangePen * closeSelfRiskPen * sidearmChaffScale;
     }
     if (tier === 'medium') {
-      // [BUG-019 & BUG-032 fix]: independent [0..1] normalization combining burst deletion speed (within-mag TTK)
-      // and sustained cycle KPS so instant-kill AP4/explosive elite hunters (APW-1, R-36, PLAS-101, PLAS-1, JAR-5)
-      // cleanly outrank generic AP3 ARs while preserving support heavy-weapons at the top.
-      const burstTtk = Math.max(
+      // [BUG-019, BUG-032 & BUG-035 fix]: independent [0..1] normalization combining burst deletion speed (within-mag TTK)
+      // and sustained cycle KPS. Distinguish mobile fast-reload single-shot precision weapons (RS-422, S-11)
+      // from 4s stationary-reload heavy rocket tubes (GR-8, RL-77) so mag=1 doesn't crush them.
+      const totalAmmoStd = effMagCap + (weapon.spare_rounds || 0);
+      const isFastSingleShot = effMagCap === 1
+        && ammoModel === 'standard'
+        && !weapon.stationary_reload
+        && (res.effectiveReloadS || weapon.reload_time_s || 0) <= 2.6
+        && totalAmmoStd >= 10;
+      const effKillsPerMag = isFastSingleShot
+        ? Math.max(killsPerMag, (8.0 / Math.max(0.5, cycleTime)) * multiMult)
+        : killsPerMag;
+      let burstTtk = Math.max(
         res.ttkNoReload !== null ? res.ttkNoReload : 0,
         (hasCharge && !res.isContinuous) ? (res.shotsToKill * effChargeS) : 0,
-        (effMagCap === 1) ? cycleTime : 0
+        (effMagCap === 1 && !isFastSingleShot) ? cycleTime : 0
       );
+      if (isFastSingleShot) {
+        // Mobile breach-loaders overlap brief pre-charge (<=0.5s) with aim acquisition, while still paying a small
+        // single-shot floor so 0s breach-loaders don't spike above faster-cycling charged railguns.
+        burstTtk = Math.max(hasCharge ? 0.15 : 0.22, burstTtk - (hasCharge ? 0.35 : 0));
+      }
       const burstKps = (1 / Math.max(0.22, burstTtk + (0.28 / Math.max(1, effKpsMult)))) * effKpsMult;
       const effMedKps = kps * 0.62 + burstKps * 0.38;
       const kpsNorm = clamp(Math.pow(effMedKps / 2.2, 0.78), 0, 1.35);
-      const magNorm = clamp(Math.pow(killsPerMag / 12, 0.42), 0, 1.18);
+      const magNorm = clamp(Math.pow(effKillsPerMag / 12, 0.42), 0, 1.18);
       const sustainNorm = clamp(Math.pow(resupplyKills / 45, 0.44), 0, 1.18);
       const speedGate = clamp(effMedKps / 0.38, 0.14, 1.0);
       const isChargedExp = hasCharge && Boolean(weapon.explosion && weapon.explosion.inner_damage >= 200);
       const slowThresh = isChargedExp ? 3.2 : 2.4;
       const medSlowPenalty = killTime > slowThresh ? (1 / (1 + (killTime - slowThresh) * 0.16)) : 1.0;
-      const lowAmmoPenalty = (effMagCap === 1 && resupplyKills < 8) ? 0.58 : 1.0;
+      const lowAmmoPenalty = (effMagCap === 1 && !isFastSingleShot && resupplyKills < 8) ? 0.58 : 1.0;
       return ((kpsNorm * 0.62) + (magNorm * 0.19 + sustainNorm * 0.19) * speedGate) * medSlowPenalty * lowAmmoPenalty * rangePen;
     }
     // [BUG-002, BUG-009, BUG-014 & BUG-022 fix] antiTank:
@@ -700,7 +714,7 @@
     const proj = weapon.projectile || {};
     const ap = Math.max(proj.ap || 0, weapon.explosion ? (weapon.explosion.inner_ap || 0) : 0);
     const hasExp = Boolean(weapon.explosion && weapon.explosion.inner_damage > 0);
-    const canCloseSpawner = (hasExp && demo >= 20) || demo >= 30;
+    const canCloseSpawner = (hasExp && demo >= 20) || demo >= 40;
     const cannotAimDoor = CANNOT_AIM_SPAWNER_DOOR_IDS.has(weapon.id);
     const isWasp = weapon.id === 'sta_x3_w_a_s_p_launcher_m1' || weapon.id === 'sta_x3_w_a_s_p_launcher_m2';
     const isPierce = pierceShieldSet.has(weapon.id) || demo >= 50;
@@ -794,7 +808,7 @@
     } else if (faction === 'automatons') {
       // Automatons: long-range direct anti-fabricator launchers (Demo>=40, or AP5+Demo>=30 like Quasar/EAT/Commando/Spear)
       // destroy fabricators from any angle at 150~300m, clearly outscoring vent-only explosives!
-      const canDirectSnipeFab = !isWasp && (demo >= 40 || (ap >= 5 && demo >= 30 && !cannotAimDoor) || weapon.id === 'faf_14_spear');
+      const canDirectSnipeFab = !isWasp && (demo >= 40 || (hasExp && ap >= 5 && demo >= 30 && !cannotAimDoor) || weapon.id === 'faf_14_spear');
       const fabPart = canDirectSnipeFab
         ? (7.6 * (0.58 + 0.42 * sustainMult))
         : canCloseDoor

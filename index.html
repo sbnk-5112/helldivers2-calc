@@ -28,6 +28,9 @@
         <button class="tab-btn" data-mode="mode3" role="tab" aria-selected="false">
           模式 3：配裝八維雷達圖
         </button>
+        <button class="tab-btn" data-mode="mode4" role="tab" aria-selected="false">
+          模式 4：實戰集火沙盒
+        </button>
       </nav>
     </div>
   </header>
@@ -472,6 +475,106 @@
         </details>
       </div>
     </section>
+
+    <!-- ==================== MODE 4: TEAM / RELAY SANDBOX ==================== -->
+    <section id="mode4-panel" class="mode-panel">
+      <!-- Target & Presets -->
+      <div class="card">
+        <div class="card-header-flex allparts-header">
+          <div>
+            <h2 class="card-title">1. 目標敵人與實戰範例</h2>
+            <p class="hint" style="margin:2px 0 0;">同步追蹤敵人本體 HP、受擊部位獨立血條、傳導上限與外甲破甲解鎖，支援「單人切槍接力」與「多人同時集火」。</p>
+          </div>
+          <div class="m4-presets" id="m4-presets">
+            <button type="button" class="btn-secondary btn-xs" data-preset="charger_solo_relay">① 單人切槍：EAT破甲→步槍打肉</button>
+            <button type="button" class="btn-secondary btn-xs" data-preset="factory_strider_duo">② 雙人合作：破移動工廠頭甲</button>
+            <button type="button" class="btn-secondary btn-xs" data-preset="vox_engine_trio">③ 三人聯合：集火躁轟引擎</button>
+          </div>
+        </div>
+
+        <div class="m4-target-select-grid">
+          <div class="form-row">
+            <label for="m4-faction">陣營</label>
+            <select id="m4-faction"></select>
+          </div>
+          <div class="form-row">
+            <label for="m4-enemy-search">關鍵字搜尋</label>
+            <input type="search" id="m4-enemy-search" placeholder="例如 衝鋒蟲、移動工廠、躁轟引擎..." />
+          </div>
+          <div class="form-row">
+            <label for="m4-enemy">目標敵人</label>
+            <select id="m4-enemy"></select>
+          </div>
+        </div>
+
+        <div id="m4-enemy-preview" class="m4-enemy-preview"></div>
+
+        <div class="m4-sim-bar">
+          <div class="m4-mode-toggle" role="group" aria-label="模擬執行模式">
+            <button type="button" id="m4-mode-seq" class="m4-toggle-btn active" aria-pressed="true">
+              依序接力（單人切槍／先後配合）
+            </button>
+            <button type="button" id="m4-mode-sim" class="m4-toggle-btn" aria-pressed="false">
+              同時集火（多人聯合攻擊）
+            </button>
+          </div>
+
+          <div class="m4-sim-opts">
+            <label id="m4-switch-delay-wrap" class="m4-delay-label" for="m4-switch-delay">
+              切槍／接力延遲
+              <input type="number" id="m4-switch-delay" min="0" max="10" step="0.1" value="0.6" />
+              秒
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="m4-spm" />
+              已升級「優良打包法」
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions List -->
+      <div class="card">
+        <div class="card-header-flex allparts-header">
+          <div>
+            <h2 class="card-title">2. 攻擊動作列（2 ～ 4 條）</h2>
+            <p class="hint" style="margin:2px 0 0;">「依序接力」按 #1 → #2 → #3 → #4 順序執行；「同時集火」讓所有隊友同時開火，鎖定中的內層部位會自動等待外甲打破後才開始計傷。</p>
+          </div>
+          <button type="button" id="m4-add-actor" class="btn-secondary">+ 新增動作列</button>
+        </div>
+        <div id="m4-actors-list" class="m4-actors-grid"></div>
+      </div>
+
+      <!-- KPI Summary -->
+      <div id="m4-kpis" class="kpi-grid"></div>
+
+      <!-- HP Bars + Contributions -->
+      <div class="m4-results-grid">
+        <div class="card">
+          <h2 class="card-title">3. 目標本體與受擊部位血條變化</h2>
+          <div id="m4-hp-bars" class="m4-hp-bars"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">4. 各隊員／動作輸出佔比與耗彈統計</h2>
+          <div id="m4-contrib-section"></div>
+        </div>
+      </div>
+
+      <!-- Collapsible Timeline -->
+      <div class="card">
+        <details id="m4-timeline-details">
+          <summary id="m4-timeline-summary" class="m3-details-summary">5. 關鍵事件時間軸（點擊展開）</summary>
+          <div class="m4-timeline-controls">
+            <label class="checkbox-label" style="font-size:0.82rem;">
+              <input type="checkbox" id="m4-timeline-showall" />
+              顯示逐發開火明細（預設僅顯示破甲／解鎖／換彈／DoT／擊殺等關鍵事件）
+            </label>
+          </div>
+          <div id="m4-timeline-list" class="m4-timeline-list"></div>
+        </details>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -481,7 +584,9 @@
   <script src="data/bundle.js"></script>
   <script src="js/calculator.js"></script>
   <script src="js/rating_engine.js"></script>
+  <script src="js/sandbox_engine.js"></script>
   <script src="js/app.js"></script>
   <script src="js/loadout_ui.js"></script>
+  <script src="js/sandbox_ui.js"></script>
 </body>
 </html>
