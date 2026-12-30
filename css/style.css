@@ -985,6 +985,42 @@ input[type="range"] {
   line-height: 1.5;
 }
 
+.m3-combo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.m3-combo-item {
+  background: rgba(56, 189, 248, 0.08);
+  border-left: 3px solid rgba(56, 189, 248, 0.65);
+  border-radius: 4px;
+  padding: 5px 9px;
+  font-size: 0.82rem;
+  color: #bae6fd;
+  line-height: 1.45;
+}
+
+.m3-faction-note {
+  background: rgba(245, 197, 24, 0.07);
+  border-left: 3px solid rgba(245, 197, 24, 0.65);
+  border-radius: 4px;
+  padding: 6px 9px;
+  font-size: 0.82rem;
+  color: #fef08a;
+  line-height: 1.45;
+}
+
+.m3-squad-tip {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(251, 191, 36, 0.35);
+  font-size: 0.83rem;
+  color: #fde68a;
+  line-height: 1.45;
+}
+
 /* Custom Saved Loadouts & Share Bar */
 .m3-save-wrap {
   margin-top: 14px;

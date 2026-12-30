@@ -1710,37 +1710,73 @@
 
     // ==================== ARCHETYPE & FACTION-AWARE TACTICAL GAPS ====================
     const refAxes = (FACTION_REF_PROFILES[faction] && FACTION_REF_PROFILES[faction].axes) || FACTION_REF_PROFILES.terminids.axes;
+
+    // Composition trait signals (for richer archetypes, combo notes & faction commentary)
+    const stratTagOf = (sid) => ((tagsData && tagsData.stratagems && tagsData.stratagems[sid]) ? (tagsData.stratagems[sid].tags || []) : []);
+    const allStratTags = stratIds.flatMap(sid => stratTagOf(sid));
+    const sentryCount = stratIds.filter(sid => {
+      const s = scored.stratagems[sid];
+      return s && s.category === 'sentry_defense';
+    }).length;
+    const vehicleCount = stratIds.filter(sid => {
+      const s = scored.stratagems[sid];
+      return s && s.category === 'vehicle';
+    }).length;
+    const hasSmoke = allStratTags.includes('smoke') || items.some(i => /smoke|煙霧/i.test(i.id + ' ' + i.name_zh));
+    const hasMobilityPack = allStratTags.includes('mobility') || stratIds.some(sid => /jump_pack|hover_pack|warp_pack/i.test(sid));
+    const hasFireGear = items.some(i => /napalm|flam|incendiary|torcher|crisper|cremator|pyrotech|immolation|cookout|breaker_incendiary/i.test(i.id));
+    const hasGasGear = items.some(i => /gas|sterilizer|speargun|dog_breath/i.test(i.id));
+    const hasEmsOrStun = items.some(i => /ems|stun|arc_|blitzer|de_escalator|urchin/i.test(i.id));
+    const hasAmmoHungrySupport = Boolean(supportItem && ['gl_21_grenade_launcher', 'mg_206_heavy_machine_gun', 'm_1000_maxigun', 'b_flam_80_cremator', 'rs_422_railgun', 'ac_8_autocannon_m1'].some(wid => (supportItem.linkedWeaponIds || [supportItem.id]).includes(wid)));
+    const maxCombatAxis = Math.max(axes.chaff, axes.medium, axes.antiTank, axes.waveClear);
+    const coreCombatMin = Math.min(axes.chaff, axes.medium, axes.antiTank, axes.waveClear, axes.demolition);
+
     const archetypes = [];
-    if (axes.mobilityEscape >= 7.5 && axes.demolition >= 7.0) archetypes.push('高機動游擊拆巢流');
-    else if (axes.mobilityEscape >= 7.5 && axes.survivability < 5.0) archetypes.push('輕裝高機動拉扯流');
-    if (axes.survivability >= 7.5 && axes.cc >= 6.5) archetypes.push('重裝陣地坦控流');
-    else if (axes.survivability >= 7.5) archetypes.push('正面硬扛推進流');
-    if (axes.antiTank >= 8.2 && axes.medium >= 6.8) archetypes.push('重甲攻堅反坦核心');
+    if (axes.mobilityEscape >= 7.2 && axes.demolition >= 7.0) archetypes.push('高機動游擊拆巢流');
+    else if (axes.mobilityEscape >= 7.2 && (hasSmoke || hasMobilityPack)) archetypes.push('煙霧／位移拉扯脫戰流');
+    else if (axes.mobilityEscape >= 7.2 && axes.survivability < 5.5) archetypes.push('輕裝高機動游擊流');
+    if (sentryCount >= 2) archetypes.push('陣地砲塔防線流');
+    if (vehicleCount >= 1) archetypes.push('機甲／載具重裝突擊流');
+    if ((hasFireGear && hasGasGear) || (axes.cc >= 6.0 && axes.waveClear >= 7.0)) archetypes.push('控殺一體焦土流');
+    if (axes.survivability >= 7.2 && axes.cc >= 6.0) archetypes.push('重裝陣地坦控流');
+    else if (axes.survivability >= 7.4) archetypes.push('正面硬扛推進流');
+    if (maxCombatAxis >= 8.5 && axes.survivability < 3.8 && axes.mobilityEscape < 6.8) archetypes.push('高風險玻璃大砲流');
+    if (axes.antiTank >= 8.2 && axes.medium >= 7.0 && axes.waveClear < 5.8) archetypes.push('遠程重甲點名專家');
+    else if (axes.antiTank >= 8.2 && axes.medium >= 7.0) archetypes.push('重甲攻堅反坦核心');
     else if (axes.antiTank >= 8.2) archetypes.push('專職反坦重砲位');
-    if (axes.waveClear >= 8.2 && axes.chaff >= 6.8) archetypes.push('增援壓制洗地主力');
-    if (axes.cc >= 7.8 && archetypes.length === 0) archetypes.push('戰術控場輔助位');
-    if (archetypes.length === 0) archetypes.push('全能均衡萬金油');
+    if (axes.waveClear >= 7.8 && axes.chaff >= 6.8) archetypes.push('增援壓制洗地主力');
+    else if (axes.waveClear >= 8.2) archetypes.push('危機救場爆破王牌');
+    if (ammoLevel === 'self_sufficient' && axes.demolition >= 7.0 && axes.chaff >= 6.2 && !hasSupplyPack) archetypes.push('永動獨狼推點流');
+    if (hasSupplyPack && (axes.chaff >= 6.8 || axes.medium >= 7.0)) archetypes.push('後勤補給火力支援位');
+    if (axes.cc >= 6.8 && archetypes.length < 2) archetypes.push('戰術控場保排輔助位');
+    if (coreCombatMin >= 6.5 && archetypes.length < 2) archetypes.push('六邊形全能前線核心');
+    if (archetypes.length === 0) archetypes.push('均衡補位萬金油');
+    if (archetypes.length > 3) archetypes.length = 3;
 
     const gaps = [];
     // [BUG-028 fix]: tighten gap threshold from 2.2 -> 1.8 so 2.0-point deficits (e.g. Terminids Chaff 5.5 vs 7.5) always warn!
+    const gapIds = [];
     const gapMsg = (axId, lowMsg, refMsg) => {
       const v = axes[axId];
       const r = refAxes[axId] || 6.0;
-      if (v < 4.5) gaps.push(lowMsg);
-      else if (r - v >= 1.8) gaps.push(`${refMsg}（目前 ${v} vs 陣營參考 ${r}）`);
+      if (v < 4.5) { gaps.push(lowMsg); gapIds.push(axId); }
+      else if (r - v >= 1.8) { gaps.push(`${refMsg}（目前 ${v} vs 陣營參考 ${r}）`); gapIds.push(axId); }
     };
     gapMsg('chaff', '日常清雜偏弱：遇到大量小怪易浪費高階彈藥或大招', '清雜低於此陣營高難需求，小怪海壓力大');
     gapMsg('medium', '中甲火力斷層：面對重型破壞者／阿爾法指揮官／監督者／血肉暴徒會偏吃力', '中甲攻堅低於此陣營高難需求，密集精英戰易吃力');
     gapMsg('antiTank', '反坦不足：缺乏穩定的 AP4/AP5 重甲處理手段，需靠隊友收頭大怪', '反坦低於此陣營需求，重甲紮堆時易缺大招');
     gapMsg('waveClear', '危機洗地能力低：蟲洞噴發或空降潮快失控時缺少大範圍救場牌', '危機洗地偏低，場面失控時較難單人按住增援波');
     const demolitionMissing = axes.demolition === 0;
+    if (demolitionMissing) gapIds.push('demolition');
     if (!demolitionMissing && (axes.demolition < 4.5 || (refAxes.demolition - axes.demolition >= 1.8))) {
+      gapIds.push('demolition');
       gaps.push(faction === 'illuminate'
         ? `光能拆船效率偏低（${axes.demolition}）：建議補上穿盾直拆大招（如 500kg／軌道精準／鋁熱彈）或強化破盾＋Demo20 補門手段`
         : `拆巢／拆建築手段偏弱（${axes.demolition}）：掃據點與支線目標會較耗時`);
     }
     gapMsg('mobilityEscape', '機動與脫戰偏低：陣型崩潰時較難甩脫追兵，務必注意站位與掩體', '脫戰與機動低於此陣營參考，被包圍時較難抽身');
     if (axes.survivability < 4.5 || (refAxes.survivability - axes.survivability >= 1.8)) {
+      gapIds.push('survivability');
       const botArmorHint = armorWeight.id === 'light'
         ? '（機器人遠程流彈與爆炸極多，輕甲無盾容錯率極低）'
         : armorWeight.id === 'medium'
@@ -1750,54 +1786,172 @@
       gaps.push(`脆皮高風險配置（生存 ${axes.survivability} vs 陣營參考 ${refAxes.survivability}）${heavyFireFaction}`);
     }
 
-    // ==================== [BUG-020] THREE-PART TACTICAL COMMENTARY ====================
-    const STRENGTH_TEXT = {
-      chaff:          '雜兵海持續收割極順手',
-      medium:         '精英／中甲壓制力強',
-      antiTank:       '重甲點名天花板',
-      waveClear:      '危機洗地救場極穩',
-      demolition:     '掃蕩據點與拆巢效率高',
-      cc:             '控場打斷與保排能力強',
-      mobilityEscape: '拉打轉場與脫戰極靈活',
-      survivability:  '正面抗壓與容錯率極高'
+    // ==================== RICH TACTICAL COMMENTARY ====================
+    const STRENGTH_TIERS = {
+      chaff:          { elite: '雜兵潮收割機，常規推進極順手', core: '雜兵海持續收割穩健', edge: '日常清雜高於陣營基準' },
+      medium:         { elite: '中甲／精英蒸發器，重壓毫不手軟', core: '精英與中甲壓制力強', edge: '中甲處理領先陣營門檻' },
+      antiTank:       { elite: '超重甲點名天花板，大怪見光死', core: '重甲反坦火力可靠', edge: '重甲應對餘裕充足' },
+      waveClear:      { elite: '失控戰局核彈級救場王牌', core: '危機波次洗地壓制極穩', edge: '範圍救場能力出色' },
+      demolition:     { elite: '據點推土機，掃巢拆營效率拉滿', core: '拆巢與支線推進效率高', edge: '拆建築手段充裕' },
+      cc:             { elite: '全場定身鎖控大師，保排救場神隊友', core: '控場打斷與保排能力強', edge: '控場牽制表現突出' },
+      mobilityEscape: { elite: '戰場鬼影，拉打轉場與脫戰極靈活', core: '拉打轉點與抽身能力強', edge: '機動容錯高於陣營基準' },
+      survivability:  { elite: '正面移動堡壘，容錯率拉滿', core: '正面抗壓與生存極穩', edge: '生存防線優於陣營需求' }
     };
     const strengths = AXES
       .map(a => ({ id: a.id, label: a.label, val: axes[a.id], ref: refAxes[a.id] || 6.0, margin: axes[a.id] - (refAxes[a.id] || 6.0) }))
-      .filter(x => x.val >= 8.0 || x.margin >= 1.2)
+      .filter(x => x.val >= 7.8 || x.margin >= 1.2)
       .sort((a, b) => (b.val - a.val) || (b.margin - a.margin))
       .slice(0, 3)
-      .map(x => `${x.label} ${x.val.toFixed(1)}（${STRENGTH_TEXT[x.id]}）`);
+      .map(x => {
+        const t = STRENGTH_TIERS[x.id];
+        const desc = x.val >= 9.0 ? t.elite : (x.val >= 7.8 ? t.core : t.edge);
+        return `${x.label} ${x.val.toFixed(1)}（${desc}）`;
+      });
 
     const borderlineAxes = AXES
       .map(a => ({ id: a.id, label: a.label, val: axes[a.id], ref: refAxes[a.id] || 6.0, diff: (refAxes[a.id] || 6.0) - axes[a.id] }))
       .filter(x => x.val >= 4.5 && x.diff >= 1.0 && x.diff < 1.8)
       .sort((a, b) => b.diff - a.diff);
 
-    // Synthesize concrete 1~2 sentence playstyle rhythm tip from top axes + weakest relative axis
+    // Rich 14-branch playstyle rhythm commentary
     let playstyleTip = '';
-    if (axes.mobilityEscape >= 7.5 && axes.survivability < 6.0) {
-      playstyleTip = '偏向「高機動游擊拉打」節奏：善用速度與脫戰手段繞點清據點，切忌原地硬剛火力線。';
-    } else if (axes.antiTank >= 8.2 && axes.waveClear < 6.2) {
-      playstyleTip = '偏向「中遠距點名重甲／精英」節奏：單體收頭極強但範圍洗地偏中下，增援潮壓近前建議先拉開距離或架設掩體，避免陷入貼臉混戰。';
-    } else if (axes.waveClear >= 8.2 && axes.antiTank < 6.5) {
-      playstyleTip = '偏向「清潮壓制／護航主力」節奏：專責把蟲洞噴發或空降海按死，遇到超重甲單位時交給反坦隊友收頭最有效率。';
-    } else if (axes.survivability >= 7.8 && axes.cc >= 6.5) {
-      playstyleTip = '偏向「正面陣地坦控」節奏：可頂在隊伍前線控場扛壓，為隊友爭取輸出與換彈空間。';
-    } else if (axes.demolition >= 8.0 && axes.chaff >= 6.5) {
-      playstyleTip = '偏向「快速推點拆據點」節奏：能穩定自理巡邏隊並迅速掃平巢穴／據點，適合帶節奏推進支線與主線目標。';
-    } else if (axes.antiTank >= 7.5 && axes.waveClear >= 7.5) {
-      playstyleTip = '攻防與救場兼備的「全能前線核心」節奏：重甲與大波增援都能獨立應對，只要控好冷卻與彈藥節奏即可穩推高難。';
+    if (sentryCount >= 2) {
+      playstyleTip = '偏向「交叉火力陣地防線」節奏：觸發增援或守點前搶先在高地／側翼錯開架設哨戒，讓砲塔分擔正面雜兵與中甲壓力，自己專注保砲台與點殺衝鋒重甲。';
+    } else if (vehicleCount >= 1) {
+      playstyleTip = '偏向「機甲重裝突破」節奏：平時靠隨身武器與低冷卻戰備推進，把載具留到大型巢穴、旗幟或撤離點高壓波次一口氣輾壓。';
+    } else if ((hasFireGear && hasGasGear) || (axes.cc >= 6.0 && axes.waveClear >= 7.0)) {
+      playstyleTip = '偏向「控殺一體焦土壓制」節奏：先用毒氣／靜電場把增援波釘在原地或打亂陣型，再讓火海與範圍爆炸吃滿全額傷害，控場兼收割效率極高。';
+    } else if (axes.mobilityEscape >= 7.2 && axes.demolition >= 7.0) {
+      playstyleTip = '偏向「高機動游擊拆點」節奏：靠高移速、位移或煙霧繞開正面泥淖，閃進據點秒拆目標後立刻抽身轉下一個點，打得快走得更快。';
+    } else if (bracedWeapons.length > 0 || (stationaryWeapons.length > 0 && axes.mobilityEscape < 4.8)) {
+      playstyleTip = '偏向「中遠距重砲架槍」節奏：正面火力兇猛但換彈／架槍空窗極吃站位，務必提前卡掩體或貼緊隊友側翼開火，別讓小怪海貼到臉上。';
+    } else if (maxCombatAxis >= 8.5 && axes.survivability < 3.8 && axes.mobilityEscape < 6.8) {
+      playstyleTip = '典型的「高風險玻璃大砲」節奏：輸出上限極高但容錯偏低，務必先搶掩體、先手秒高威脅目標，絕不跟敵人硬換血。';
+    } else if (axes.mobilityEscape >= 7.2 && axes.survivability < 5.8) {
+      playstyleTip = '偏向「輕裝拉打拉扯」節奏：永遠保持移動與距離優勢，利用地形風箏追兵、切忌原地站樁硬剛火力線。';
+    } else if (axes.antiTank >= 8.2 && axes.waveClear < 5.8) {
+      playstyleTip = '偏向「中遠距點名重甲／精英」節奏：單體點殺極強但缺乏危機範圍救場，增援潮成形前建議提早拉開距離或跟緊清潮隊友，別陷入貼臉混戰。';
+    } else if (axes.waveClear >= 7.8 && axes.antiTank < 6.5) {
+      playstyleTip = '偏向「增援壓制／護航主力」節奏：專責把蟲洞噴發或空降海直接按死，遇到超重甲單位時標記交給反坦隊友收頭最省資源。';
+    } else if (axes.survivability >= 7.4 && axes.cc >= 6.0) {
+      playstyleTip = '偏向「正面陣地坦控前排」節奏：能頂在隊伍最前方吃壓控場、打斷衝鋒與火力壓制，為隊友撐出安心換彈與瞄弱點的空間。';
+    } else if (hasSupplyPack && hasAmmoHungrySupport) {
+      playstyleTip = '偏向「彈藥自由持續火力」節奏：補給包直接解鎖高耗彈支援武器全力傾瀉，幾乎無須省子彈，還能順手幫反坦隊友補彈維持團隊節奏。';
+    } else if (axes.demolition >= 7.8 && axes.chaff >= 6.5) {
+      playstyleTip = '偏向「快節奏推點清道夫」節奏：巡邏隊能穩穩自理、據點巢穴拆得飛快，非常適合帶隊衝主支線目標。';
+    } else if (axes.antiTank >= 7.5 && axes.waveClear >= 7.2) {
+      playstyleTip = '攻防與救場兼備的「全能前線核心」節奏：重甲與失控增援波都能獨立接手，只要控好大招冷卻與彈藥節奏就能穩推高難。';
     } else {
-      playstyleTip = '偏向「團隊補位／靈活協同」節奏：配合隊友火力互補、依戰況控好交戰距離與戰備冷卻最穩妥。';
+      playstyleTip = '偏向「靈活補位／團隊協同」節奏：沒有過度極端的偏科，跟著團隊節奏控好交戰距離與戰備冷卻即可穩健發揮。';
     }
+
+    // Build-specific combo / flavor highlights (max 2)
+    const comboNotes = [];
+    if (hasSupplyPack && hasAmmoHungrySupport) {
+      comboNotes.push('🔋 彈藥自由連動：補給包＋高耗彈重武徹底解除火力封印，可全程高壓輸出並支援隊友補給。');
+    }
+    if ((hasFireGear && hasGasGear) || (hasEmsOrStun && axes.waveClear >= 7.0)) {
+      comboNotes.push('🧪 控殺連攜生效：先上混亂／定身封住走位，再交範圍傷害或火池收割，實戰清場倍率遠超單獨施放。');
+    }
+    if ((hasSmoke || hasMobilityPack) && axes.demolition >= 7.0) {
+      comboNotes.push('💨 獨狼推點套路：進點速拆巢穴／製造廠後立刻拉煙或位移脫戰，能極低戰損掃光支線據點。');
+    }
+    if (sentryCount >= 2) {
+      comboNotes.push(`🗼 多砲塔防線（${sentryCount} 座）：開戰前錯開高點架設可形成交叉火網，但記得優先清理會撞塔的重甲。`);
+    }
+    if (ammoLevel === 'self_sufficient' && !hasSupplyPack) {
+      comboNotes.push('⚡ 零補給依賴：全能量／散熱體系幾乎不吃補給箱，非常適合脫隊繞點並把補給留給重武隊友。');
+    }
+    if (faction === 'illuminate' && demoDetail && demoDetail.routeA >= 7.0 && demoDetail.routeB >= 6.5) {
+      comboNotes.push('🛸 光能拆船雙保險：穿盾直拆大招冷卻時，依然能靠破盾＋補門順暢清營，完全不卡手。');
+    }
+    if (comboNotes.length > 2) comboNotes.length = 2;
+
+    // Faction-specific tactical checkup (1 concise sentence tailored to current faction + radar)
+    let factionNote = '';
+    if (faction === 'terminids') {
+      if (axes.mobilityEscape < 5.0 && axes.cc < 5.0) {
+        factionNote = '🪲 蟲族實戰體檢：機動與控場雙低，被跳蟲／掠食者貼臉時幾乎沒有容錯，務必提早清前排並預留後退路線。';
+      } else if (axes.chaff >= 7.5 && axes.waveClear >= 7.2 && axes.antiTank >= 7.5) {
+        factionNote = '🪲 蟲族實戰體檢：小蟲海、蟲洞增援與衝鋒／泰坦全線有解，高難正面推巢與守撤離都相當紮實。';
+      } else if (axes.antiTank >= 8.0 && axes.chaff < 6.0) {
+        factionNote = '🪲 蟲族實戰體檢：處理衝鋒蟲與泰坦很輕鬆，但面對綿延不斷的跳蟲／獵手小海時主武壓力偏大。';
+      } else if (axes.cc >= 6.5 || axes.mobilityEscape >= 7.5) {
+        factionNote = '🪲 蟲族實戰體檢：拉扯與防貼臉能力優秀，打高壓蟲海時很能靠走位或控場替自己爭取輸出窗口。';
+      } else {
+        factionNote = '🪲 蟲族實戰體檢：常規火力穩定，實戰多留意蟲洞增援節奏與衝鋒蟲側襲角度即可。';
+      }
+    } else if (faction === 'automatons') {
+      if (axes.survivability < 5.2) {
+        factionNote = '🤖 機器人實戰體檢：機器人流彈與火箭密集，目前生存偏脆，建議嚴格卡掩體探頭對射、避免空地長曝露。';
+      } else if (axes.medium >= 7.5 && axes.antiTank >= 7.8 && antiAir.level === 'strong') {
+        factionNote = '🤖 機器人實戰體檢：重破壞者、強化步行機、坦克／工廠與砲艇全數覆蓋，標準的高難機器人硬核推線配置！';
+      } else if (antiAir.level === 'blind_spot') {
+        factionNote = '🤖 機器人實戰體檢：地面交戰OK，但缺乏對空手段，遇上砲艇巡邏隊或砲艇工廠會相當棘手。';
+      } else if (axes.medium >= 7.5 && axes.antiTank < 6.8) {
+        factionNote = '🤖 機器人實戰體檢：清中甲破壞者與步行機非常俐落，遇到移動工廠與多台坦克時建議搭配隊友重反坦速拆。';
+      } else {
+        factionNote = '🤖 機器人實戰體檢：中遠距交戰結構穩健，善用掩體節奏與遠拆製造廠能有效壓低敵方增援壓力。';
+      }
+    } else {
+      if (axes.chaff >= 7.2 && axes.medium >= 7.0 && axes.demolition >= 7.0) {
+        factionNote = '🛸 光能實戰體檢：無票者屍潮、監察官／血肉暴徒與曲速船拆營節奏順暢，應對高難混編潮很得心應手。';
+      } else if (axes.chaff < 6.0) {
+        factionNote = '🛸 光能實戰體檢：無票者數量極多且貼臉快，目前日常清雜偏吃緊，容易在換彈空窗被屍潮包夾。';
+      } else if (axes.antiTank < 6.0) {
+        factionNote = '🛸 光能實戰體檢：清無票者與監察官順手，但面對收割機破盾後的關節收頭與高血量單位會較耗時。';
+      } else {
+        factionNote = '🛸 光能實戰體檢：破盾與多目標壓制節奏不錯，實戰優先處理空中的高階監察官與監視者避免無限叫援。';
+      }
+    }
+
+    // Teammate complement suggestion when specialized or having gaps
+    const pairingHints = [];
+    if (gapIds.includes('waveClear')) pairingHints.push('帶軌道凝固汽油／集束的「洗地救場隊友」');
+    if (gapIds.includes('antiTank')) pairingHints.push('帶無後座力／長矛的「專職重反坦隊友」');
+    if (gapIds.includes('chaff')) pairingHints.push('拿機槍／噴火／電弧的「清潮護航隊友」');
+    if (gapIds.includes('medium')) pairingHints.push('拿機砲／反器材／磁軌砲的「中甲精英點殺手」');
+    if (gapIds.includes('demolition')) pairingHints.push('帶榴彈／500kg 的「掃巢拆營隊友」');
+    if (gapIds.includes('survivability') || gapIds.includes('mobilityEscape')) pairingHints.push('帶毒氣／靜電場或護盾塔的「控場保排隊友」');
+    const squadPairing = pairingHints.length > 0
+      ? `最適合搭配：${pairingHints.slice(0, 2).join(' ＋ ')}，能把你的長板放大並無縫補齊短板。`
+      : '';
 
     const summaryTier = (gaps.length > 0 || demolitionMissing)
       ? 'gaps'
       : (borderlineAxes.length > 0 ? 'borderline' : 'complete');
 
+    // Varied top-tier verdict copy
+    let verdictTitle = '';
+    let verdictBody = '';
+    if (summaryTier === 'complete') {
+      const avgAll = AXIS_IDS.reduce((s, k) => s + axes[k], 0) / AXIS_IDS.length;
+      if (avgAll >= 7.8 && axes.antiTank >= 8.0 && axes.waveClear >= 7.5) {
+        verdictTitle = '🏆 頂級全能前線王牌';
+        verdictBody = '八維不僅全面達標且多項逼近天花板，單刷高難或帶隊硬推都有極強兜底能力！';
+      } else if (axes.mobilityEscape >= 7.5 && axes.demolition >= 7.5) {
+        verdictTitle = '🏆 高難獨狼完全體輪廓';
+        verdictBody = '跑得快、拆得快、火力與續航無短板，極適合高難地圖獨立掃點帶節奏！';
+      } else if (axes.survivability >= 7.5) {
+        verdictTitle = '🏆 鐵壁全能推進配置';
+        verdictBody = '正面抗壓極穩且攻守兼備，幾乎任何增援亂戰都能站穩陣腳把局面扳回來！';
+      } else {
+        verdictTitle = '🏆 陣營高難完全體輪廓';
+        verdictBody = '八維全面覆蓋此陣營高壓需求，無明顯單點短板，可獨立應對絕大多數實戰狀況！';
+      }
+    } else if (summaryTier === 'borderline') {
+      verdictTitle = '✅ 八維均達實戰門檻，無致命短板！';
+      verdictBody = '整體結構已經能穩打高難，僅少數維度略低於此陣營參考線，實戰抓好站位節奏或與隊友小幅互補即可。';
+    }
+
     const tacticalSummary = {
       strengths,
       playstyleTip,
+      comboNotes,
+      factionNote,
+      squadPairing,
+      verdictTitle,
+      verdictBody,
       tier: summaryTier,
       borderlineAxes
     };

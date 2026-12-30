@@ -395,17 +395,25 @@
       `);
     }
 
-    // [BUG-020] Three-part Tactical Commentary (Strengths + Playstyle Rhythm + Tiered Verdict)
+    // Rich Tactical Commentary (Strengths + Playstyle Rhythm + Combos + Faction Checkup + Tiered Verdict)
     const ts = ev.tacticalSummary;
     if (ts) {
       const strHtml = ts.strengths && ts.strengths.length > 0
         ? `<div class="m3-strength-pills">${ts.strengths.map(s => `<span class="m3-strength-pill">⭐ ${s}</span>`).join('')}</div>`
-        : `<div style="font-size:0.8rem; color:var(--muted);">尚無單點超過 8.0 的突出長板（偏向平均型配置）</div>`;
+        : `<div style="font-size:0.8rem; color:var(--muted);">尚無單點超過 7.8 的突出長板（偏向平均型配置）</div>`;
+      const comboHtml = ts.comboNotes && ts.comboNotes.length > 0
+        ? `<div class="m3-combo-list">${ts.comboNotes.map(c => `<div class="m3-combo-item">${c}</div>`).join('')}</div>`
+        : '';
+      const factionHtml = ts.factionNote
+        ? `<div class="m3-faction-note">${ts.factionNote}</div>`
+        : '';
       blocks.push(`
         <div class="m3-tactical-box">
           <div class="m3-sum-label" style="margin-bottom:0;">🧭 實戰優勢與打法節奏</div>
           ${strHtml}
           <div class="m3-playstyle-tip">${ts.playstyleTip}</div>
+          ${comboHtml}
+          ${factionHtml}
         </div>
       `);
     }
@@ -415,25 +423,29 @@
     const bListStr = hasBorderline
       ? ts.borderlineAxes.map(b => `${b.label} ${b.val.toFixed(1)}（參考 ${b.ref}）`).join('、')
       : '';
+    const squadHtml = (ts && ts.squadPairing)
+      ? `<div class="m3-squad-tip">🤝 ${ts.squadPairing}</div>`
+      : '';
     if (ev.gaps.length > 0) {
       blocks.push(`
         <div class="m3-alert m3-alert-warn">
           <strong>📌 客觀缺口與隊友協作提醒：</strong>
           <ul>${ev.gaps.map(g => `<li>${g}</li>`).join('')}</ul>
           ${hasBorderline ? `<div style="margin-top:6px; font-size:0.8rem; opacity:0.9;">💡 另留意（略低於陣營參考）：${bListStr}</div>` : ''}
+          ${squadHtml}
         </div>
       `);
     } else if (!d.demolitionMissing && ts && ts.tier === 'borderline' && hasBorderline) {
       blocks.push(`
         <div class="m3-alert m3-alert-info">
-          <strong>✅ 八維均達實戰門檻，無致命短板！</strong>
-          <div style="margin-top:4px;">惟 <strong>${bListStr}</strong> 略低於此陣營高難參考線，遇到對應高壓戰況時建議注意站位節奏或與隊友互補。</div>
+          <strong>${ts.verdictTitle || '✅ 八維均達實戰門檻，無致命短板！'}</strong>
+          <div style="margin-top:4px;">惟 <strong>${bListStr}</strong> 略低於此陣營高難參考線，${ts.verdictBody || '遇到對應高壓戰況時建議注意站位節奏或與隊友互補。'}</div>
         </div>
       `);
     } else if (!d.demolitionMissing) {
       blocks.push(`
         <div class="m3-alert m3-alert-good">
-          <strong>🏆 陣營高難完全體輪廓：</strong>八維全面覆蓋此陣營高壓需求，可獨立應對絕大多數戰況！
+          <strong>${(ts && ts.verdictTitle) || '🏆 陣營高難完全體輪廓'}：</strong>${(ts && ts.verdictBody) || '八維全面覆蓋此陣營高壓需求，可獨立應對絕大多數戰況！'}
         </div>
       `);
     }
