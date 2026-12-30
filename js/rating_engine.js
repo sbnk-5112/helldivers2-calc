@@ -1234,10 +1234,13 @@
     const rawTable = weapons.map(w => {
       const isPrimary = w.slot === 'primary';
       const isSecondary = w.slot === 'secondary';
+      const isSupport = w.slot === 'support';
       const reloadMult = isPrimary
         ? (armorMods.primaryReloadMult || 1.0)
-        : isSecondary ? (armorMods.secondaryReloadMult || 1.0) : 1.0;
-      const spareMagsMult = (armorMods.spareMagsMult || 1.0);
+        : isSecondary
+          ? (armorMods.secondaryReloadMult || 1.0)
+          : isSupport ? (armorMods.supportReloadMult || 1.0) : 1.0;
+      const spareMagsMult = w.requires_backpack ? 1.0 : (armorMods.spareMagsMult || 1.0);
       const simOpts = {
         superiorPacking: shipParams.superiorPacking,
         reloadMult,
@@ -1480,6 +1483,7 @@
     const armorMods = {
       primaryReloadMult: em.primary_reload_mult || 1.0,
       secondaryReloadMult: em.secondary_reload_mult || 1.0,
+      supportReloadMult: em.support_reload_mult || 1.0,
       spareMagsMult: em.spare_mags_mult || 1.0,
       ergonomicsAdd: em.ergonomics_add || 0,
       grenadeCapAdd: em.grenade_cap_add || 0,
@@ -1700,12 +1704,15 @@
     if (effErgo < 32 || stationaryWeapons.length > 0 || bracedWeapons.length > 0) {
       handlingLevel = (effErgo < 25 || bracedWeapons.length > 0) ? 'heavy' : 'moderate';
       const parts = [];
-      if (effErgo < 32) parts.push(`重型武器轉向偏慢（人機 ${effErgo}${armorMods.ergonomicsAdd ? '，已含巔峰體魄' : '，可搭巔峰體魄改善'}）`);
+      if (effErgo < 32) parts.push(`重型武器轉向偏慢（人機 ${effErgo}${armorMods.ergonomicsAdd ? `，已含${armorPassive.name_zh}` : '，可搭巔峰體魄／硬漢精神改善'}）`);
       if (stationaryWeapons.length > 0) parts.push(`含站樁換彈（${stationaryWeapons.join('、')}）`);
       if (bracedWeapons.length > 0) parts.push(`含強制蹲／趴架槍（${bracedWeapons.join('、')}）`);
       handlingLabel = parts.join('；');
     } else if (armorMods.ergonomicsAdd > 0 && minErgoBase < 38) {
-      synergyNotes.push(`巔峰體魄大幅改善重型武器手感（人機工效 ${minErgoBase} → ${effErgo}）`);
+      synergyNotes.push(`${armorPassive.name_zh} 改善重型武器手感（人機工效 ${minErgoBase} → ${effErgo}）`);
+    }
+    if (armorMods.supportReloadMult < 1.0 && supportItem) {
+      synergyNotes.push(`${armorPassive.name_zh} 顯著加快支援武器「${supportItem.name_zh}」換彈速度（+30%）`);
     }
 
     // ==================== ARCHETYPE & FACTION-AWARE TACTICAL GAPS ====================
