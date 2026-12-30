@@ -1057,8 +1057,9 @@
       if (fs.medium === undefined && ap >= 3) {
         medium = clamp((Math.log1p(dmg) / Math.log1p(1500)) * 6.5, 0, 7.5);
       }
-      if (fs.antiTank === undefined && ap >= 5 && dmg >= 500) {
-        antiTank = clamp((Math.log1p(dmg) / Math.log1p(4000)) * 8.0, 0, 9.0);
+      const isStatusUtility = (st.statuses || []).some(s => /Gas|Smoke|Stun/i.test(s)) || /gas|smoke|ems/i.test(st.id);
+      if (fs.antiTank === undefined && !isStatusUtility && ap >= 5 && dmg >= 500) {
+        antiTank = clamp((Math.log1p(dmg) / Math.log1p(4000)) * 6.2, 0, 6.8);
       }
       if (fs.waveClear === undefined && rOut >= 3) {
         const totalArea = Math.PI * rOut * rOut * Math.min(bombs, 12);

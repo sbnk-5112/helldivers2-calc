@@ -23928,7 +23928,8 @@ window.HD2_DATA = {
                                                                              "waveClear":  8.0,
                                                                              "cc":  9.0,
                                                                              "mobilityEscape":  3.5,
-                                                                             "demolition":  2.5
+                                                                             "demolition":  2.5,
+                                                                             "antiTank":  0
                                                                          },
                                                    "notes":  "線狀大面積毒氣覆蓋，多次呼叫強效混亂封路（僅彈體直擊偶可拆洞）。"
                                                },
@@ -23939,7 +23940,7 @@ window.HD2_DATA = {
                                                              "demo_50_all"
                                                          ],
                                                 "functional_scores":  {
-                                                                          "antiTank":  9.0,
+                                                                          "antiTank":  7.8,
                                                                           "waveClear":  8.2,
                                                                           "medium":  6.5
                                                                       },
@@ -23958,7 +23959,7 @@ window.HD2_DATA = {
                                                "functional_scores":  {
                                                                          "chaff":  4.5,
                                                                          "medium":  7.5,
-                                                                         "antiTank":  7.2,
+                                                                         "antiTank":  5.8,
                                                                          "waveClear":  7.8
                                                                      },
                                                "demolition_by_faction":  {
@@ -24007,7 +24008,7 @@ window.HD2_DATA = {
                                                   "functional_scores":  {
                                                                             "chaff":  5.5,
                                                                             "medium":  7.2,
-                                                                            "antiTank":  4.5,
+                                                                            "antiTank":  3.5,
                                                                             "waveClear":  7.5
                                                                         },
                                                   "demolition_by_faction":  {
@@ -24022,7 +24023,7 @@ window.HD2_DATA = {
                                                                     "auto_target_heavy"
                                                                 ],
                                                        "functional_scores":  {
-                                                                                 "antiTank":  7.8,
+                                                                                 "antiTank":  6.2,
                                                                                  "medium":  5.5,
                                                                                  "waveClear":  2.0
                                                                              },
@@ -24054,7 +24055,7 @@ window.HD2_DATA = {
                                                                      "area_nuke"
                                                                  ],
                                                         "functional_scores":  {
-                                                                                  "antiTank":  9.5,
+                                                                                  "antiTank":  8,
                                                                                   "waveClear":  9.8,
                                                                                   "demolition":  9.5,
                                                                                   "medium":  8.0
@@ -24068,7 +24069,7 @@ window.HD2_DATA = {
                                                                      "burst_heavy"
                                                                  ],
                                                         "functional_scores":  {
-                                                                                  "antiTank":  8.5,
+                                                                                  "antiTank":  6,
                                                                                   "waveClear":  5.0,
                                                                                   "medium":  5.0
                                                                               },
@@ -24081,7 +24082,7 @@ window.HD2_DATA = {
                                                          "functional_scores":  {
                                                                                    "chaff":  0,
                                                                                    "medium":  1.5,
-                                                                                   "antiTank":  8.6,
+                                                                                   "antiTank":  5.8,
                                                                                    "waveClear":  1.0,
                                                                                    "demolition":  2.0
                                                                                },
@@ -24096,7 +24097,7 @@ window.HD2_DATA = {
                                                        "functional_scores":  {
                                                                                  "chaff":  5.0,
                                                                                  "medium":  7.0,
-                                                                                 "antiTank":  4.5,
+                                                                                 "antiTank":  3.5,
                                                                                  "waveClear":  7.6,
                                                                                  "demolition":  3.5
                                                                              },
@@ -24125,7 +24126,7 @@ window.HD2_DATA = {
                                                       "functional_scores":  {
                                                                                 "chaff":  4.5,
                                                                                 "medium":  6.5,
-                                                                                "antiTank":  3.0,
+                                                                                "antiTank":  1.8,
                                                                                 "waveClear":  10.0,
                                                                                 "demolition":  2.5
                                                                             },
@@ -24138,7 +24139,7 @@ window.HD2_DATA = {
                                                                      "wave_specialist"
                                                                  ],
                                                         "functional_scores":  {
-                                                                                  "antiTank":  7.5,
+                                                                                  "antiTank":  5.2,
                                                                                   "medium":  7.5,
                                                                                   "waveClear":  8.4
                                                                               },
@@ -24152,7 +24153,7 @@ window.HD2_DATA = {
                                                                      "friendly_fire_risk"
                                                                  ],
                                                         "functional_scores":  {
-                                                                                  "antiTank":  8.2,
+                                                                                  "antiTank":  5.8,
                                                                                   "medium":  6.5,
                                                                                   "waveClear":  7.5,
                                                                                   "survivability":  -0.5
@@ -24171,7 +24172,7 @@ window.HD2_DATA = {
                                                                     "wave_specialist"
                                                                 ],
                                                        "functional_scores":  {
-                                                                                 "antiTank":  8.0,
+                                                                                 "antiTank":  5.6,
                                                                                  "medium":  7.0,
                                                                                  "waveClear":  7.5
                                                                              },
@@ -24192,7 +24193,7 @@ window.HD2_DATA = {
                                              "functional_scores":  {
                                                                        "chaff":  4.5,
                                                                        "medium":  8.0,
-                                                                       "antiTank":  8.2,
+                                                                       "antiTank":  6.8,
                                                                        "waveClear":  8.5
                                                                    },
                                              "demolition_by_faction":  {
