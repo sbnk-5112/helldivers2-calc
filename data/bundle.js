@@ -24918,7 +24918,8 @@ window.HD2_DATA = {
                                "name_zh":  "工程套件（Engineering Kit）",
                                "summary":  "手榴彈上限 +2、蹲／趴後座力 -30%",
                                "engine_mods":  {
-                                                   "grenade_cap_add":  2
+                                                   "grenade_cap_add":  2,
+                                                   "recoil_reduction":  0.3
                                                },
                                "deltas":  {
                                               "demolition":  0.8
@@ -24965,7 +24966,8 @@ window.HD2_DATA = {
                                "name_zh":  "防禦工事（Fortified）",
                                "summary":  "爆炸傷害抗性 +50%、蹲／趴後座力 -30%",
                                "engine_mods":  {
-                                                   "explosive_self_risk_reduction":  0.5
+                                                   "explosive_self_risk_reduction":  0.5,
+                                                   "recoil_reduction":  0.3
                                                },
                                "deltas":  {
                                               "survivability":  2.2

@@ -1002,6 +1002,16 @@ input[type="range"] {
   line-height: 1.45;
 }
 
+.m3-caution-item {
+  background: rgba(251, 146, 60, 0.09);
+  border-left: 3px solid rgba(251, 146, 60, 0.72);
+  border-radius: 4px;
+  padding: 5px 9px;
+  font-size: 0.82rem;
+  color: #fed7aa;
+  line-height: 1.45;
+}
+
 .m3-faction-note {
   background: rgba(245, 197, 24, 0.07);
   border-left: 3px solid rgba(245, 197, 24, 0.65);

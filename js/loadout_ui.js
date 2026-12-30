@@ -404,6 +404,9 @@
       const comboHtml = ts.comboNotes && ts.comboNotes.length > 0
         ? `<div class="m3-combo-list">${ts.comboNotes.map(c => `<div class="m3-combo-item">${c}</div>`).join('')}</div>`
         : '';
+      const cautionHtml = ts.cautionNotes && ts.cautionNotes.length > 0
+        ? `<div class="m3-combo-list">${ts.cautionNotes.map(c => `<div class="m3-caution-item">${c}</div>`).join('')}</div>`
+        : '';
       const factionHtml = ts.factionNote
         ? `<div class="m3-faction-note">${ts.factionNote}</div>`
         : '';
@@ -413,6 +416,7 @@
           ${strHtml}
           <div class="m3-playstyle-tip">${ts.playstyleTip}</div>
           ${comboHtml}
+          ${cautionHtml}
           ${factionHtml}
         </div>
       `);

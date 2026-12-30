@@ -1297,13 +1297,16 @@
       // Self-damage risk (will be mitigated by matching armor passive at loadout level)
       let selfRiskType = null;
       let selfRiskPenalty = 0;
-      if (w.id === 'las_17_double_edge_sickle') {
+      if (w.id.startsWith('las_17_double_edge_sickle')) {
+        // [BUG-040 fix]: match all heat-stage modes (_m1.._m4) so Inflammable / Acclimated / Desert Stormer properly mitigate self-burn!
         selfRiskType = 'fire'; selfRiskPenalty = 1.6;
       } else if (w.braced_fire_required) {
         // [BUG-037 fix]: Standing-fire recoil ragdoll + mandatory crouch/prone exposure (not mitigated by explosive/fire armor)
         selfRiskType = 'recoil'; selfRiskPenalty = 1.2;
       } else if (w.self_damage_risk) {
-        if (w.projectile && w.projectile.damage_type === 'Spray') {
+        if ((w.statuses || []).some(s => /Gas/i.test(s)) && (!w.explosion || w.explosion.inner_damage < 50)) {
+          selfRiskType = 'gas'; selfRiskPenalty = 1.0;
+        } else if (w.projectile && w.projectile.damage_type === 'Spray') {
           selfRiskType = 'fire'; selfRiskPenalty = 1.2;
         } else if (w.explosion && w.explosion.inner_radius_m >= 2.0) {
           selfRiskType = 'explosive'; selfRiskPenalty = 1.4;
@@ -1491,7 +1494,8 @@
       explosiveSelfRiskReduction: em.explosive_self_risk_reduction || 0,
       fireSelfRiskReduction: em.fire_self_risk_reduction || 0,
       gasSelfRiskReduction: em.gas_self_risk_reduction || 0,
-      arcSelfRiskReduction: em.arc_self_risk_reduction || 0
+      arcSelfRiskReduction: em.arc_self_risk_reduction || 0,
+      recoilReduction: em.recoil_reduction || 0
     };
 
     // Step B: Score equipment with active armor passives & Supply Pack synergy against baseline P95 ceilings
@@ -1661,6 +1665,7 @@
 
     // 2. Ammo Economy / Sustain Diagnostic
     const primaryItem = items.find(i => i.slotLabel === '主武器');
+    const secondaryItem = items.find(i => i.slotLabel === '副武器');
     const supportItem = items.find(i => i.category === 'support_weapon');
     const isEnergySustain = primaryItem && (primaryItem.meta.ammoModel === 'infinite' || primaryItem.meta.ammoModel === 'heat');
     const isSupportEnergy = supportItem && (supportItem.meta.ammoModel === 'infinite' || supportItem.meta.ammoModel === 'heat');
@@ -1714,6 +1719,20 @@
     if (armorMods.supportReloadMult < 1.0 && supportItem) {
       synergyNotes.push(`${armorPassive.name_zh} 顯著加快支援武器「${supportItem.name_zh}」換彈速度（+30%）`);
     }
+    if (armorMods.recoilReduction > 0) {
+      const highRecoilIds = new Set([
+        'br_14_adjudicator', 'jar_5_dominator', 'ar_23_liberator', 'ar_23p_liberator_penetrator', 'ar_23c_liberator_concussive',
+        'ar_61_tenderizer', 'ar_32_pacifier', 'ma5c_assault_rifle', 'sg_225_breaker', 'sg_225ie_breaker_incendiary',
+        'mg_43_machine_gun', 'mg_206_heavy_machine_gun', 'm_105_stalwart', 'm_1000_maxigun', 'ac_8_autocannon_m1', 'ac_8_autocannon_m2'
+      ]);
+      const recoilTargets = wieldedWeapons.filter(w =>
+        highRecoilIds.has(w.id) || (w.linkedWeaponIds && w.linkedWeaponIds.some(lid => highRecoilIds.has(lid)))
+      );
+      if (recoilTargets.length > 0) {
+        const tNames = recoilTargets.slice(0, 2).map(w => w.name_zh).join('、');
+        synergyNotes.push(`${armorPassive.name_zh} 蹲／趴降後座力加持，明顯提升「${tNames}」中遠距連射穩定度`);
+      }
+    }
 
     // ==================== ARCHETYPE & FACTION-AWARE TACTICAL GAPS ====================
     const refAxes = (FACTION_REF_PROFILES[faction] && FACTION_REF_PROFILES[faction].axes) || FACTION_REF_PROFILES.terminids.axes;
@@ -1746,6 +1765,7 @@
     if (vehicleCount >= 1) archetypes.push('機甲／載具重裝突擊流');
     if ((hasFireGear && hasGasGear) || (axes.cc >= 6.0 && axes.waveClear >= 7.0)) archetypes.push('控殺一體焦土流');
     if (axes.survivability >= 7.2 && axes.cc >= 6.0) archetypes.push('重裝陣地坦控流');
+    else if (axes.survivability >= 7.2 && stationaryWeapons.length > 0 && axes.mobilityEscape < 5.0) archetypes.push('重裝掩體火力釘子');
     else if (axes.survivability >= 7.4) archetypes.push('正面硬扛推進流');
     if (maxCombatAxis >= 8.5 && axes.survivability < 3.8 && axes.mobilityEscape < 6.8) archetypes.push('高風險玻璃大砲流');
     if (axes.antiTank >= 8.2 && axes.medium >= 7.0 && axes.waveClear < 5.8) archetypes.push('遠程重甲點名專家');
@@ -1852,10 +1872,25 @@
       playstyleTip = '偏向「靈活補位／團隊協同」節奏：沒有過度極端的偏科，跟著團隊節奏控好交戰距離與戰備冷卻即可穩健發揮。';
     }
 
-    // Build-specific combo / flavor highlights (max 2)
+    // Build-specific combo / flavor highlights (max 3)
     const comboNotes = [];
-    if (hasSupplyPack && hasAmmoHungrySupport) {
+    const isDoubleEdgeSickle = Boolean(primaryItem && primaryItem.id.startsWith('las_17_double_edge_sickle'));
+    if (isDoubleEdgeSickle && armorMods.fireSelfRiskReduction >= 0.4) {
+      comboNotes.push(hasSupplyPack
+        ? `🔥 自燃永動體系：${armorPassive.name_zh}壓低雙刃鐮刀燒血代價，搭配補給包狂補治療針，就能常駐高熱 AP3/AP4 火力融化前線！`
+        : `🔥 阻燃自燃組合：${armorPassive.name_zh}大幅壓低雙刃鐮刀高熱自燒代價，可更安心拉高熱度發揮 AP3/AP4 貫穿！`);
+    }
+    const pocketNukes = items.filter(i => i.id === 'gp_20_ultimatum' || i.id === 'g_123_thermite').map(i => i.name_zh);
+    if (hasSupplyPack && pocketNukes.length > 0) {
+      comboNotes.push(`🎒 移動爆破彈藥庫：補給包不只補治療針，更把「${pocketNukes.join('／')}」變成可連發的拆家與反坦常駐牌，極度解壓！`);
+    } else if (hasSupplyPack && hasAmmoHungrySupport) {
       comboNotes.push('🔋 彈藥自由連動：補給包＋高耗彈重武徹底解除火力封印，可全程高壓輸出並支援隊友補給。');
+    }
+    if (primaryItem && secondaryItem && primaryItem.meta.ammoModel === 'standard' && secondaryItem.meta.ammoModel === 'heat') {
+      comboNotes.push('🔁 實彈／散熱接力：主武換彈空窗切能量副武無縫補槍，常規清雜與中甲對射不斷檔。');
+    }
+    if (stationaryWeapons.length > 0 && sentryCount >= 1) {
+      comboNotes.push('🛡️ 哨戒掩護換彈：哨戒砲能替站樁換彈的重武吸引火力與清側翼，開火前先架塔容錯大增。');
     }
     if ((hasFireGear && hasGasGear) || (hasEmsOrStun && axes.waveClear >= 7.0)) {
       comboNotes.push('🧪 控殺連攜生效：先上混亂／定身封住走位，再交範圍傷害或火池收割，實戰清場倍率遠超單獨施放。');
@@ -1872,7 +1907,24 @@
     if (faction === 'illuminate' && demoDetail && demoDetail.routeA >= 7.0 && demoDetail.routeB >= 6.5) {
       comboNotes.push('🛸 光能拆船雙保險：穿盾直拆大招冷卻時，依然能靠破盾＋補門順暢清營，完全不卡手。');
     }
-    if (comboNotes.length > 2) comboNotes.length = 2;
+    if (scored.aimPreset === 'spray' && axes.chaff >= 6.5 && axes.medium >= 6.5 && axes.antiTank >= 7.0) {
+      comboNotes.push('🎯 低操作門檻認證：即使在「潑水容錯（15% 弱點）」基準下三階火力依然全面達標，亂戰不挑槍法、容錯極高！');
+    }
+    if (comboNotes.length > 3) comboNotes.length = 3;
+
+    // Practical tactical cautions (separate from positive combos so they never get crowded out; max 2)
+    const cautionNotes = [];
+    if (stratIds.includes('eagle_cluster_bomb') && (sentryCount >= 1 || hasGasGear)) {
+      cautionNotes.push('⚠️ 集束誤傷留意：飛鷹集束炸彈灑射範圍極寬且拆不了重建築，投放時記得避開隊友與自家哨戒砲！');
+    }
+    const heavyAtCount = items.filter(i => i.scores.antiTank >= 7.5).length;
+    if (heavyAtCount >= 3 && axes.cc < 2.0) {
+      cautionNotes.push(`⚖️ 反坦溢出／零硬控留意：已帶 ${heavyAtCount} 張高反坦牌但硬控近乎為零（控場 ${axes.cc}），若實戰常被狂戰士／獵手貼臉，可把多餘反坦位換成毒氣或暈雷。`);
+    }
+    if (stratIds.includes('orbital_laser')) {
+      cautionNotes.push('🔦 軌道雷射配額提醒：整場任務限用 3 次且冷卻偏長，建議留給大型據點、雙重增援或撤離救場再交。');
+    }
+    if (cautionNotes.length > 2) cautionNotes.length = 2;
 
     // Faction-specific tactical checkup (1 concise sentence tailored to current faction + radar)
     let factionNote = '';
@@ -1955,6 +2007,7 @@
       strengths,
       playstyleTip,
       comboNotes,
+      cautionNotes,
       factionNote,
       squadPairing,
       verdictTitle,
