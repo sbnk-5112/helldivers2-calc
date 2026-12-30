@@ -1311,6 +1311,9 @@
           selfRiskType = 'fire'; selfRiskPenalty = 1.2;
         } else if (w.explosion && w.explosion.inner_radius_m >= 2.0) {
           selfRiskType = 'explosive'; selfRiskPenalty = 1.4;
+        } else if (w.explosion && w.explosion.inner_radius_m <= 1.2 && (w.explosion.inner_damage || 0) <= 125) {
+          // [BUG-043 fix]: Mild close-range plasma splash (e.g. PLAS-1 Scorcher 1m/100dmg) — hurts at point-blank, lighter than 3~4m blast
+          selfRiskType = 'explosive'; selfRiskPenalty = 0.6;
         } else {
           selfRiskType = 'explosive'; selfRiskPenalty = 1.0;
         }
@@ -1667,6 +1670,7 @@
     // 2. Ammo Economy / Sustain Diagnostic
     const primaryItem = items.find(i => i.slotLabel === '主武器');
     const secondaryItem = items.find(i => i.slotLabel === '副武器');
+    const throwableItem = items.find(i => i.slotLabel === '手榴彈');
     const supportItem = items.find(i => i.category === 'support_weapon');
     const isEnergySustain = primaryItem && (primaryItem.meta.ammoModel === 'infinite' || primaryItem.meta.ammoModel === 'heat');
     const isSupportEnergy = supportItem && (supportItem.meta.ammoModel === 'infinite' || supportItem.meta.ammoModel === 'heat');
@@ -1717,8 +1721,21 @@
     } else if (armorMods.ergonomicsAdd > 0 && minErgoBase < 38) {
       synergyNotes.push(`${armorPassive.name_zh} 改善重型武器手感（人機工效 ${minErgoBase} → ${effErgo}）`);
     }
+    if (armorMods.primaryReloadMult < 1.0 && primaryItem) {
+      const spareTxt = armorMods.spareMagsMult > 1.0 ? '並提升非背包武器備彈 +20%' : '';
+      synergyNotes.push(`${armorPassive.name_zh} 加快主武器「${primaryItem.name_zh}」換彈速度（+30%）${spareTxt}`);
+    }
+    if (armorMods.secondaryReloadMult < 1.0 && secondaryItem) {
+      synergyNotes.push(`${armorPassive.name_zh} 強化副武器「${secondaryItem.name_zh}」換彈速度（+40%）與拔槍穩定度`);
+    }
     if (armorMods.supportReloadMult < 1.0 && supportItem) {
       synergyNotes.push(`${armorPassive.name_zh} 顯著加快支援武器「${supportItem.name_zh}」換彈速度（+30%）`);
+    }
+    if (armorMods.grenadeCapAdd > 0 && throwableItem) {
+      synergyNotes.push(`${armorPassive.name_zh} 額外 +${armorMods.grenadeCapAdd} 顆「${throwableItem.name_zh}」，拆巢與爆破續航大增`);
+    }
+    if (armorMods.stimAdd > 0) {
+      synergyNotes.push(`${armorPassive.name_zh} 額外 +${armorMods.stimAdd} 支治療針且無敵時間延長 2 秒，高壓換血容錯顯著提高`);
     }
     if (armorMods.recoilReduction > 0) {
       const highRecoilIds = new Set([
@@ -1753,18 +1770,23 @@
     const hasMobilityPack = allStratTags.includes('mobility') || stratIds.some(sid => /jump_pack|hover_pack|warp_pack/i.test(sid));
     const hasFireGear = items.some(i => /napalm|flam|incendiary|torcher|crisper|cremator|pyrotech|immolation|cookout|breaker_incendiary/i.test(i.id));
     const hasGasGear = items.some(i => /gas|sterilizer|speargun|dog_breath/i.test(i.id));
+    const hasAreaGasOrEms = items.some(i => i.id !== 'dog_breath' && /gas|ems|sterilizer|stun|urchin/i.test(i.id));
+    const hasArcGear = items.some(i => /arc_|blitzer|tesla|de_escalator|k_9|g_31_arc/i.test(i.id));
     const hasEmsOrStun = items.some(i => /ems|stun|arc_|blitzer|de_escalator|urchin/i.test(i.id));
     const hasAmmoHungrySupport = Boolean(supportItem && ['gl_21_grenade_launcher', 'mg_206_heavy_machine_gun', 'm_1000_maxigun', 'b_flam_80_cremator', 'rs_422_railgun', 'ac_8_autocannon_m1'].some(wid => (supportItem.linkedWeaponIds || [supportItem.id]).includes(wid)));
     const maxCombatAxis = Math.max(axes.chaff, axes.medium, axes.antiTank, axes.waveClear);
     const coreCombatMin = Math.min(axes.chaff, axes.medium, axes.antiTank, axes.waveClear, axes.demolition);
 
     const archetypes = [];
+    if (axes.survivability < 3.5 && axes.mobilityEscape >= 8.5) archetypes.push(hasMobilityPack ? '飛天玻璃大砲刺客' : '極限機動玻璃大砲');
     if (axes.mobilityEscape >= 7.2 && axes.demolition >= 7.0) archetypes.push('高機動游擊拆巢流');
     else if (axes.mobilityEscape >= 7.2 && (hasSmoke || hasMobilityPack)) archetypes.push('煙霧／位移拉扯脫戰流');
     else if (axes.mobilityEscape >= 7.2 && axes.survivability < 5.5) archetypes.push('輕裝高機動游擊流');
-    if (sentryCount >= 2) archetypes.push('陣地砲塔防線流');
+    if (sentryCount >= 4) archetypes.push('全自動砲塔艦隊');
+    else if (sentryCount === 3) archetypes.push('絕地塔防工程師');
+    else if (sentryCount === 2) archetypes.push('陣地砲塔防線流');
     if (vehicleCount >= 1) archetypes.push('機甲／載具重裝突擊流');
-    if ((hasFireGear && hasGasGear) || (axes.cc >= 6.0 && axes.waveClear >= 7.0)) archetypes.push('控殺一體焦土流');
+    if ((hasFireGear && hasAreaGasOrEms) || (axes.cc >= 6.2 && axes.waveClear >= 7.2 && hasAreaGasOrEms)) archetypes.push('控殺一體焦土流');
     if (axes.survivability >= 7.2 && axes.cc >= 6.0) archetypes.push('重裝陣地坦控流');
     else if (axes.survivability >= 7.2 && stationaryWeapons.length > 0 && axes.mobilityEscape < 5.0) archetypes.push('重裝掩體火力釘子');
     else if (axes.survivability >= 7.4) archetypes.push('正面硬扛推進流');
@@ -1843,11 +1865,13 @@
 
     // Rich 14-branch playstyle rhythm commentary
     let playstyleTip = '';
-    if (sentryCount >= 2) {
+    if (sentryCount >= 3) {
+      playstyleTip = '極致「全自動塔防工程」節奏：守撤離、昇旗與防禦資產任務體驗拉滿，開戰前錯開高點架設砲塔即可形成立體交叉火網，自己專注保塔與修補盲區。';
+    } else if (sentryCount === 2) {
       playstyleTip = '偏向「交叉火力陣地防線」節奏：觸發增援或守點前搶先在高地／側翼錯開架設哨戒，讓砲塔分擔正面雜兵與中甲壓力，自己專注保砲台與點殺衝鋒重甲。';
     } else if (vehicleCount >= 1) {
       playstyleTip = '偏向「機甲重裝突破」節奏：平時靠隨身武器與低冷卻戰備推進，把載具留到大型巢穴、旗幟或撤離點高壓波次一口氣輾壓。';
-    } else if ((hasFireGear && hasGasGear) || (axes.cc >= 6.0 && axes.waveClear >= 7.0)) {
+    } else if ((hasFireGear && hasAreaGasOrEms) || (axes.cc >= 6.2 && axes.waveClear >= 7.2 && hasAreaGasOrEms)) {
       playstyleTip = '偏向「控殺一體焦土壓制」節奏：先用毒氣／靜電場把增援波釘在原地或打亂陣型，再讓火海與範圍爆炸吃滿全額傷害，控場兼收割效率極高。';
     } else if (axes.mobilityEscape >= 7.2 && axes.demolition >= 7.0) {
       playstyleTip = '偏向「高機動游擊拆點」節奏：靠高移速、位移或煙霧繞開正面泥淖，閃進據點秒拆目標後立刻抽身轉下一個點，打得快走得更快。';
@@ -1893,14 +1917,22 @@
     if (stationaryWeapons.length > 0 && sentryCount >= 1) {
       comboNotes.push('🛡️ 哨戒掩護換彈：哨戒砲能替站樁換彈的重武吸引火力與清側翼，開火前先架塔容錯大增。');
     }
-    if ((hasFireGear && hasGasGear) || (hasEmsOrStun && axes.waveClear >= 7.0)) {
+    if (stratIds.includes('warp_pack')) {
+      comboNotes.push('🌀 閃現繞背拉線：傳送背包讓你秒躲火箭／衝鋒並瞬移抓側背弱點，把精準與蓄力武器的輸出窗口拉滿！');
+    }
+    if (axes.survivability < 3.5 && axes.mobilityEscape >= 8.5) {
+      comboNotes.push(`🪽 極限拉打脆皮：靠超高機動與位移搶高地／拉距離保命，但生存僅 ${axes.survivability}，貼臉幾乎零容錯！`);
+    }
+    if ((hasFireGear && hasAreaGasOrEms) || (hasEmsOrStun && axes.waveClear >= 7.0)) {
       comboNotes.push('🧪 控殺連攜生效：先上混亂／定身封住走位，再交範圍傷害或火池收割，實戰清場倍率遠超單獨施放。');
     }
     if ((hasSmoke || hasMobilityPack) && axes.demolition >= 7.0) {
       comboNotes.push('💨 獨狼推點套路：進點速拆巢穴／製造廠後立刻拉煙或位移脫戰，能極低戰損掃光支線據點。');
     }
-    if (sentryCount >= 2) {
-      comboNotes.push(`🗼 多砲塔防線（${sentryCount} 座）：開戰前錯開高點架設可形成交叉火網，但記得優先清理會撞塔的重甲。`);
+    if (sentryCount >= 3) {
+      comboNotes.push(`🗼 全自動砲塔艦隊（${sentryCount} 座）：守撤離、昇旗與防禦任務火力覆蓋拉滿；但推大型據點較缺瞬發轟炸手段。`);
+    } else if (sentryCount === 2) {
+      comboNotes.push(`🗼 多砲塔防線（2 座）：開戰前錯開高點架設可形成交叉火網，但記得優先清理會撞塔的重甲。`);
     }
     if (ammoLevel === 'self_sufficient' && !hasSupplyPack) {
       comboNotes.push('⚡ 零補給依賴：全能量／散熱體系幾乎不吃補給箱，非常適合脫隊繞點並把補給留給重武隊友。');
@@ -1913,25 +1945,59 @@
     }
     if (comboNotes.length > 3) comboNotes.length = 3;
 
-    // Practical tactical cautions (separate from positive combos so they never get crowded out; max 2)
+    // Practical tactical cautions (separate from positive combos so they never get crowded out; max 3)
     const cautionNotes = [];
+    if (primaryItem && secondaryItem && primaryItem.meta.selfRiskType === 'explosive' && secondaryItem.meta.selfRiskType === 'explosive') {
+      cautionNotes.push('💥 雙自爆死角：主副武貼臉開火皆有爆炸自傷風險，被狂戰士／獵手貼身時沒有安全自衛手段，務必拉開距離或搭配控場手雷！');
+    }
+    const hasAnyExplosiveSelfRisk = items.some(i => i.meta && i.meta.selfRiskType === 'explosive');
+    if (armorPassive.id === 'inflammable' && !hasFireGear && !isDoubleEdgeSickle) {
+      cautionNotes.push(`🛡️ 護甲被動疑似空轉：目前穿「阻燃」但整套零火焰裝備（除針對焚燒兵團外可考慮換甲${hasAnyExplosiveSelfRisk ? '，有爆炸自傷可改搭防禦工事' : ''}）。`);
+    } else if (armorPassive.id === 'advanced_filtration' && !hasGasGear) {
+      cautionNotes.push('🛡️ 護甲被動疑似空轉：目前穿「進階過濾」但整套零毒氣裝備，建議確認是否忘記切換護甲。');
+    } else if (armorPassive.id === 'electrical_conduit' && !hasArcGear) {
+      cautionNotes.push('🛡️ 護甲被動疑似空轉：目前穿「導電」但整套零電弧裝備（除防光能電塔／收割機近戰外可考慮改搭其他被動）。');
+    }
+    if (stratIds.length >= 3 && sentryCount === stratIds.length) {
+      cautionNotes.push('🏰 純防禦戰備結構：零瞬發轟炸與反坦支援武器，進攻大型據點或遭遇遠程坦克／移動工廠直壓砲塔時會較吃力。');
+    }
+    if (ammoLevel === 'ammo_hungry' && !hasSupplyPack) {
+      cautionNotes.push('🪫 高耗彈提醒：目前武器體系極度吃彈且未帶補給包，務必緊跟團隊補給箱與地圖彈藥點，避免混戰斷彈！');
+    }
+    const portableDemoCount = items.filter(i => i.category !== 'orbital' && i.category !== 'eagle' && i.scores.demolition >= 4.5).length;
+    if (portableDemoCount >= 3 && axes.antiTank < 4.5) {
+      cautionNotes.push(`🧨 拆巢溢出／反坦斷層：隨身已帶 ${portableDemoCount} 件拆巢裝備（拆巢 ${axes.demolition}）但反坦僅 ${axes.antiTank}，建議釋放副武或手雷格改帶鋁熱彈／最後通牒補重甲。`);
+    }
+    const hasOverchargeRiskWeapon = items.some(i =>
+      /epoch|rs_422_railgun/.test(i.id) || (i.linkedWeaponIds && i.linkedWeaponIds.some(l => /epoch|rs_422_railgun/.test(l)))
+    );
+    if (hasOverchargeRiskWeapon && armorMods.explosiveSelfRiskReduction <= 0) {
+      cautionNotes.push('⚡ 過充操作留意：配裝含高風險蓄力支援武器（紀元／磁軌砲）且無抗爆護甲，高壓混戰請抓準蓄力與近身爆風節奏。');
+    }
+    if (faction === 'automatons' && stratIds.includes('gatling_sentry')) {
+      cautionNotes.push('⚠️ 機器人帶加特林哨戒留意：AP3 打重甲易跳彈且高速轉頭掃射容易誤傷隊友，建議架在側翼高點專清小兵。');
+    }
     if (stratIds.includes('eagle_cluster_bomb') && (sentryCount >= 1 || hasGasGear)) {
       cautionNotes.push('⚠️ 集束誤傷留意：飛鷹集束炸彈灑射範圍極寬且拆不了重建築，投放時記得避開隊友與自家哨戒砲！');
     }
-    const heavyAtCount = items.filter(i => i.scores.antiTank >= 7.5).length;
-    if (heavyAtCount >= 3 && axes.cc < 2.0) {
-      cautionNotes.push(`⚖️ 反坦溢出／零硬控留意：已帶 ${heavyAtCount} 張高反坦牌但硬控近乎為零（控場 ${axes.cc}），若實戰常被狂戰士／獵手貼臉，可把多餘反坦位換成毒氣或暈雷。`);
+    const portableHeavyAtCount = items.filter(i => i.category !== 'sentry_defense' && i.scores.antiTank >= 7.0).length;
+    if (portableHeavyAtCount >= 3 && axes.cc < 2.0) {
+      const ccWord = axes.cc < 0.8 ? '硬控近乎為零' : '硬控偏低';
+      cautionNotes.push(`⚖️ 反坦溢出／${ccWord}留意：已帶 ${portableHeavyAtCount} 張隨身／空襲高反坦牌但${ccWord}（控場 ${axes.cc}），若實戰常被狂戰士／獵手貼臉，可把多餘反坦位換成毒氣或暈雷。`);
     }
     if (stratIds.includes('orbital_laser')) {
       cautionNotes.push('🔦 軌道雷射配額提醒：整場任務限用 3 次且冷卻偏長，建議留給大型據點、雙重增援或撤離救場再交。');
     }
-    if (cautionNotes.length > 2) cautionNotes.length = 2;
+    if (cautionNotes.length > 3) cautionNotes.length = 3;
 
     // Faction-specific tactical checkup (1 concise sentence tailored to current faction + radar)
+    const hasReliablePortableAT = items.some(i => i.category !== 'sentry_defense' && i.category !== 'orbital' && i.scores.antiTank >= 7.0);
     let factionNote = '';
     if (faction === 'terminids') {
       if (axes.mobilityEscape < 5.0 && axes.cc < 5.0) {
         factionNote = '🪲 蟲族實戰體檢：機動與控場雙低，被跳蟲／掠食者貼臉時幾乎沒有容錯，務必提早清前排並預留後退路線。';
+      } else if (axes.antiTank >= 7.8 && !hasReliablePortableAT) {
+        factionNote = '🪲 蟲族實戰體檢：反坦高度依賴哨戒或弱點磨血補刀，砲塔冷卻或被撞碎時面對多隻衝鋒蟲／泰坦極吃走位與拉扯。';
       } else if (axes.chaff >= 7.5 && axes.waveClear >= 7.2 && axes.antiTank >= 7.5) {
         factionNote = '🪲 蟲族實戰體檢：小蟲海、蟲洞增援與衝鋒／泰坦全線有解，高難正面推巢與守撤離都相當紮實。';
       } else if (axes.antiTank >= 8.0 && axes.chaff < 6.0) {
@@ -1972,7 +2038,11 @@
     if (gapIds.includes('chaff')) pairingHints.push('拿機槍／噴火／電弧的「清潮護航隊友」');
     if (gapIds.includes('medium')) pairingHints.push('拿機砲／反器材／磁軌砲的「中甲精英點殺手」');
     if (gapIds.includes('demolition')) pairingHints.push('帶榴彈／500kg 的「掃巢拆營隊友」');
-    if (gapIds.includes('survivability') || gapIds.includes('mobilityEscape')) pairingHints.push('帶毒氣／靜電場或護盾塔的「控場保排隊友」');
+    if (gapIds.includes('survivability') || gapIds.includes('mobilityEscape')) {
+      pairingHints.push(stratIds.includes('dog_breath')
+        ? '帶大範圍靜電場或護盾塔的「陣地保排隊友」'
+        : '帶毒氣／靜電場或護盾塔的「控場保排隊友」');
+    }
     const squadPairing = pairingHints.length > 0
       ? `最適合搭配：${pairingHints.slice(0, 2).join(' ＋ ')}，能把你的長板放大並無縫補齊短板。`
       : '';

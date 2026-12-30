@@ -45,7 +45,7 @@ if (Test-Path $zhPath) {
 }
 
 $oneHandedPatterns = '^(SMG-37|SMG-72|MP-98|STA-11|CB-9|P-|GP-|LAS-7|LAS-58|PLAS-15|SG-22\s)'
-$stationaryReloadPatterns = '^(MG-43|MG-206|AC-8|GR-8|FAF-14|RL-77|STA-X3|AMW-20)'
+$stationaryReloadPatterns = '^(MG-43|MG-206|AC-8|GR-8|FAF-14|RL-77|STA-X3|AMW-20|PLAS-45)'
 $backpackPatterns = '^(AC-8|GR-8|FAF-14|RL-77|STA-X3|B/FLAM-80|M-1000|GL-28|AMW-20)'
 $bracedFirePatterns = '^(AMW-20)'
 $backpackFedPatterns = '^(B/FLAM-80|M-1000|GL-28)'
@@ -429,6 +429,7 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
         if ($key -eq 'RL-77 AIRBURST ROCKET LAUNCHER') { $reloadS = 5.0 }
         if ($key -eq 'AMW-20 APEX') { $reloadS = 5.0 }
         if ($key -eq 'S-11 SPEARGUN') { $reloadS = 2.5 }
+        if ($key -eq 'PLAS-45 EPOCH') { $reloadS = 3.3 }
 
         $assistedReloadS = $null
         if ($key -eq 'AC-8 AUTOCANNON') { $assistedReloadS = 1.32 } # 0.66s per 5-rd clip (1.32s per 10-rd full mag)
@@ -451,7 +452,12 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
         if ($lvl1.Count -gt 1) { $safeId = "${safeId}_m${modeIdx}" }
 
         $isBracedFire = ($key.ToUpper() -match $bracedFirePatterns)
-        $selfDmgRisk = ($null -ne $expObj -and $expObj.inner_radius_m -ge 2.0) -or ($key -eq 'LAS-17 DOUBLE-EDGE SICKLE') -or ($isSpray -and $projObj.element -eq 'fire') -or $isBracedFire
+        $hasSplashSelfRisk = ($null -ne $expObj) -and (
+            ($expObj.inner_radius_m -ge 2.0) -or
+            ($expObj.inner_radius_m -ge 1.5 -and $expObj.inner_damage -ge 200) -or
+            ($catInfo.slot -ne 'support' -and $expObj.outer_radius_m -ge 2.0 -and $expObj.inner_damage -ge 75)
+        )
+        $selfDmgRisk = $hasSplashSelfRisk -or ($key -eq 'LAS-17 DOUBLE-EDGE SICKLE') -or ($isSpray -and $projObj.element -eq 'fire') -or $isBracedFire
 
         $noteParts = @()
         if ($ammoModel -eq 'expendable') { $noteParts += "拋棄式武器（不可由補給包補彈，依戰備冷卻呼叫）。" }

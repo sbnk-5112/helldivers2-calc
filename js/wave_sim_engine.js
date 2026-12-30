@@ -250,19 +250,42 @@
     }
   }
 
+  function isEnemyHardControlled(e) {
+    if (!e || !e.statuses) return false;
+    for (const k in e.statuses) {
+      if (e.statuses[k] > 0.35 && (/^Stun /i.test(k) || /^Gas_Confusion/i.test(k))) return true;
+    }
+    return false;
+  }
+
+  function getClosePeelMult(enemy, runStats) {
+    if (!runStats) return 1.0;
+    const isCorridor = runStats.scenarioType === 'corridor';
+    const distToDef = isCorridor ? Math.max(0, enemy.y) : dist2D(0, 0, enemy.x, enemy.y);
+    // [BUG-044]: Close-range danger zone (<= 14m) peel urgency multiplier (up to 2.6x at point-blank!)
+    return 1.0 + 1.6 * clamp((14.0 - distToDef) / 14.0, 0, 1);
+  }
+
   function applyStaggerAndPush(enemy, stunForce, pushForce, srcX, srcY, simParams, runStats) {
     if (!enemy.alive || enemy.shieldHp > 0) return;
     const sp = simParams.status_models.stagger_physics || {
-      duration_s_base: 0.35, duration_s_heavy: 0.60, push_to_meters_scale: 0.045, push_max_m: 2.5
+      duration_s_base: 0.45, duration_s_heavy: 0.80, push_to_meters_scale: 0.065, push_max_m: 3.2
     };
     const req = enemy.info.staggerReq;
+    const peelMult = getClosePeelMult(enemy, runStats);
     if (stunForce >= req) {
-      const d = stunForce >= req * 1.6 ? sp.duration_s_heavy : sp.duration_s_base;
-      enemy.staggerTimer = Math.max(enemy.staggerTimer, d * Math.max(0.25, enemy.info.stunDurationMult));
+      const d = stunForce >= req * 1.5 ? sp.duration_s_heavy : sp.duration_s_base;
+      const effDur = d * Math.max(0.25, enemy.info.stunDurationMult);
+      enemy.staggerTimer = Math.max(enemy.staggerTimer, effDur);
       enemy.everControlled = true;
+      // Only high-impact stagger weapons (stun >= 25) count as meaningful peel interruption (filters light AR 15-stun taps)
+      if (runStats && stunForce >= 25) {
+        const heavyPeelBoost = (stunForce >= 28 && pushForce >= 20) ? 1.45 : 0.70;
+        runStats.stallThreatS += enemy.info.threat * effDur * heavyPeelBoost * peelMult;
+      }
     }
-    if (pushForce >= 10 && stunForce >= req * 0.65 && req < 500) {
-      const heavyScale = enemy.info.tier === 'heavy' ? 0.35 : enemy.info.tier === 'medium' ? 0.70 : 1.0;
+    if (pushForce >= 15 && stunForce >= req * 0.65 && req < 500) {
+      const heavyScale = enemy.info.tier === 'heavy' ? 0.35 : enemy.info.tier === 'medium' ? 0.75 : 1.0;
       const pushM = Math.min(sp.push_max_m, pushForce * sp.push_to_meters_scale * heavyScale);
       if (pushM > 0.05) {
         const dx = enemy.x - srcX;
@@ -275,7 +298,11 @@
           enemy.y += pushM;
         }
         enemy.everControlled = true;
-        if (runStats) runStats.ccDelayDistM += pushM * (enemy.info.threat * 0.35 + 0.65);
+        if (runStats) {
+          const pushWeight = (pushForce >= 20 && stunForce >= 28) ? 1.65 : 0.85;
+          runStats.ccDelayDistM += pushM * (enemy.info.threat * 0.65 + 0.85) * pushWeight * peelMult;
+          runStats.stallThreatS += enemy.info.threat * (pushM / Math.max(1.5, enemy.info.moveSpeedMs)) * pushWeight * peelMult;
+        }
       }
     }
   }
@@ -531,11 +558,14 @@
       if (speedMult < 0.999) {
         e.everControlled = true;
         const stallFrac = 1 - speedMult;
+        const peelMult = getClosePeelMult(e, runStats);
         if (baseSpeed > 0) {
-          runStats.stallThreatS += e.info.threat * dt * stallFrac;
-          runStats.ccDelayDistM += baseSpeed * dt * stallFrac;
+          runStats.stallThreatS += e.info.threat * dt * stallFrac * peelMult;
+          runStats.ccDelayDistM += baseSpeed * dt * stallFrac * peelMult;
         } else if (stoppedAtRange) {
-          runStats.stallThreatS += e.info.threat * dt * stallFrac * 0.5;
+          // Suppressing a firing ranged enemy (e.g. Heavy Devastator / Strider / Harvester) prevents lethal incoming fire!
+          runStats.stallThreatS += e.info.threat * dt * stallFrac * 0.90;
+          runStats.ccDelayDistM += e.info.moveSpeedMs * dt * stallFrac * 0.55;
         }
       }
 
@@ -966,15 +996,29 @@
                   for (let ei = 0; ei < enemies.length; ei++) {
                     const e = enemies[ei];
                     if (e.uid === lockedTargetUid && e.active && e.alive && dist2D(0, 0, e.x, e.y) <= range) {
+                      // [BUG-044]: Dog Breath AI immediately switches once current target is already Gas-confused!
+                      if (cfg.prefer_unconfused && isEnemyHardControlled(e)) break;
                       tgtObj = e;
                       break;
                     }
                   }
                 }
                 if (!tgtObj) {
-                  const isHuman = cfg.archetype === 'manual_emplacement';
-                  const skipSponges = isHuman || ((cfg.archetype === 'bullet_sentry' || cfg.archetype === 'beam_sentry' || cfg.archetype === 'bullet_drone' || cfg.archetype === 'beam_drone') && rng() < aiSkipProb);
-                  tgtObj = pickEfficientClosest(skipSponges);
+                  if (cfg.prefer_unconfused) {
+                    let bestUnc = null, bestUncD = Infinity;
+                    for (let ei = 0; ei < enemies.length; ei++) {
+                      const e = enemies[ei];
+                      if (!e.active || !e.alive || e.info.immuneGasConfusion) continue;
+                      const d = dist2D(0, 0, e.x, e.y);
+                      if (d > range || isEnemyHardControlled(e)) continue;
+                      if (d < bestUncD) { bestUncD = d; bestUnc = e; }
+                    }
+                    tgtObj = bestUnc || pickEfficientClosest(false);
+                  } else {
+                    const isHuman = cfg.archetype === 'manual_emplacement';
+                    const skipSponges = isHuman || ((cfg.archetype === 'bullet_sentry' || cfg.archetype === 'beam_sentry' || cfg.archetype === 'bullet_drone' || cfg.archetype === 'beam_drone') && rng() < aiSkipProb);
+                    tgtObj = pickEfficientClosest(skipSponges);
+                  }
                   lockedTargetUid = tgtObj ? tgtObj.uid : -1;
                 }
                 tgt = tgtObj;
@@ -1256,6 +1300,8 @@
       ? 0
       : Math.max(0.2, weapon.reload_time_s || 2.5);
     const weaponStatuses = ov.statuses || weapon.statuses || [];
+    const isStatusCcWeapon = weaponStatuses.some(s => /^Stun |^Gas_Confusion/i.test(s));
+    const isHeavyPushWeapon = (weapon.stun || 0) >= 30 && (weapon.push || 0) >= 20;
     const safeDistM = ov.safe_dist_m || (exp && weapon.self_damage_risk ? simParams.timing.min_explosive_safe_dist_m : 0);
     const maxRange = ov.range_m || (weapon.id === '40_k_meltagun' ? 16 : (proj.max_range_m || (isSpray ? 20 : 100)));
     const fuelRate = (isSpray && ov.fuel_duration_s) ? (effMag / ov.fuel_duration_s) : 10;
@@ -1283,7 +1329,22 @@
               || pickBestClusterCenter(enemies, maxRange, 10, minTier, 0);
             if (c) tgt = c.ref;
           } else {
-            tgt = pickClosestEnemy(enemies, maxRange, minTier, 0, wMaxAp);
+            // [BUG-044]: Dedicated stun/gas/heavy-push CC weapons naturally sweep to the closest un-controlled rushing threat!
+            if (isStatusCcWeapon || isHeavyPushWeapon) {
+              let bestUnc = null, bestUncD = Infinity;
+              for (let ei = 0; ei < enemies.length; ei++) {
+                const e = enemies[ei];
+                if (!e.active || !e.alive) continue;
+                const d = dist2D(0, 0, e.x, e.y);
+                if (d > maxRange) continue;
+                if (isStatusCcWeapon && isEnemyHardControlled(e)) continue;
+                if (!isStatusCcWeapon && e.staggerTimer > 0.15) continue;
+                if (d < bestUncD) { bestUncD = d; bestUnc = e; }
+              }
+              tgt = bestUnc || pickClosestEnemy(enemies, maxRange, minTier, 0, wMaxAp);
+            } else {
+              tgt = pickClosestEnemy(enemies, maxRange, minTier, 0, wMaxAp);
+            }
           }
 
           if (tgt) {
@@ -1397,7 +1458,12 @@
                           const share = Math.min(rem, pellets * 0.14);
                           rem -= share;
                           applyDirectDamage(o, std * share, dur * share, proj.ap || 2, { weakspotFrac: 0.15 });
-                          if (o.alive && (weaponStatuses.length || weapon.dot)) applyStatuses(o, weaponStatuses.length ? weaponStatuses : ['Fire'], simParams);
+                          if (o.alive) {
+                            if (weaponStatuses.length || weapon.dot) applyStatuses(o, weaponStatuses.length ? weaponStatuses : ['Fire'], simParams);
+                            if ((weapon.stun || 0) >= 25 || (weapon.push || 0) >= 20) {
+                              applyStaggerAndPush(o, (weapon.stun || 0) * 0.72, (weapon.push || 0) * 0.65, 0, 0, simParams, runStats);
+                            }
+                          }
                         }
                       }
                     } else {
@@ -1600,9 +1666,11 @@
         for (let si = 0; si < scenarioNames.length; si++) {
           const sName = scenarioNames[si];
           const r = en.raw[sName];
-          r.rawCc = (r.stallThreatS / maxStall[sName]) * ccW.stall_threat_s
+          const busyFrac = clamp((r.handsBusyS - 1.0) / Math.max(1.0, mainEnd - 1.0), 0, 1);
+          const ccTimeEff = 1.0 - (busyPen * 0.65) * busyFrac;
+          r.rawCc = ((r.stallThreatS / maxStall[sName]) * ccW.stall_threat_s
             + (r.ccDelayDistM / maxDelay[sName]) * ccW.delay_dist_m
-            + (r.breachPreventedRatio / maxBreach[sName]) * ccW.breach_prevented;
+            + (r.breachPreventedRatio / maxBreach[sName]) * ccW.breach_prevented) * ccTimeEff;
           if (r.rawCc > maxCcByScen[sName]) maxCcByScen[sName] = r.rawCc;
         }
       }
@@ -1619,9 +1687,13 @@
         for (let si = 0; si < scenarioNames.length; si++) {
           const sName = scenarioNames[si];
           const r = en.raw[sName];
+          // [BUG-044]: Gentle diminishing-returns curve on CC (gamma=0.62) so 150s area-lockdown EMS Mortar
+          // doesn't linearly crush genuine close-range peel tools (Dog Breath, Cookout, Punisher, Halt, Pummeler) to 0.0~0.3!
+          const ccNorm = clamp(r.rawCc / maxCcByScen[sName], 0, 1);
+          const ccScore = ccNorm > 0 ? round1(clamp(Math.pow(ccNorm, 0.62) * 10.0, 0, 10)) : 0;
           scObj[sName] = {
             wc: round1(clamp((r.rawWc / maxWcByScen[sName]) * 10.0, 0, 10)),
-            cc: round1(clamp((r.rawCc / maxCcByScen[sName]) * 10.0, 0, 10)),
+            cc: ccScore,
             killPct: round1(r.killRatio * 100),
             chipPct: round1(r.chipRatio * 100),
             denialPct: round1(r.denialRatio * 100),

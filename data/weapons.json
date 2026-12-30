@@ -1331,7 +1331,7 @@
                         "one_handed":  false,
                         "stationary_reload":  false,
                         "requires_backpack":  false,
-                        "self_damage_risk":  false,
+                        "self_damage_risk":  true,
                         "projectile":  {
                                            "pellets":  1,
                                            "standard_damage":  500,
@@ -3386,7 +3386,7 @@
                         "one_handed":  true,
                         "stationary_reload":  false,
                         "requires_backpack":  false,
-                        "self_damage_risk":  false,
+                        "self_damage_risk":  true,
                         "projectile":  {
                                            "pellets":  1,
                                            "standard_damage":  60,
@@ -3792,7 +3792,7 @@
                         "one_handed":  false,
                         "stationary_reload":  false,
                         "requires_backpack":  false,
-                        "self_damage_risk":  false,
+                        "self_damage_risk":  true,
                         "projectile":  {
                                            "pellets":  1,
                                            "standard_damage":  100,
@@ -3846,7 +3846,7 @@
                         "one_handed":  false,
                         "stationary_reload":  false,
                         "requires_backpack":  false,
-                        "self_damage_risk":  false,
+                        "self_damage_risk":  true,
                         "projectile":  {
                                            "pellets":  1,
                                            "standard_damage":  200,
@@ -3954,7 +3954,7 @@
                         "one_handed":  true,
                         "stationary_reload":  false,
                         "requires_backpack":  false,
-                        "self_damage_risk":  false,
+                        "self_damage_risk":  true,
                         "projectile":  {
                                            "pellets":  1,
                                            "standard_damage":  150,
@@ -4062,7 +4062,7 @@
                         "one_handed":  false,
                         "stationary_reload":  false,
                         "requires_backpack":  false,
-                        "self_damage_risk":  false,
+                        "self_damage_risk":  true,
                         "projectile":  {
                                            "pellets":  1,
                                            "standard_damage":  250,
@@ -4103,7 +4103,7 @@
                         "mags_per_resupply":  2,
                         "resupply_rounds":  6,
                         "resupply_rounds_spm":  12,
-                        "reload_time_s":  4,
+                        "reload_time_s":  3.3,
                         "assisted_reload_time_s":  null,
                         "ergonomics":  25,
                         "demo":  30,
@@ -4114,7 +4114,7 @@
                                      ],
                         "charge_time_s":  1,
                         "one_handed":  false,
-                        "stationary_reload":  false,
+                        "stationary_reload":  true,
                         "requires_backpack":  false,
                         "self_damage_risk":  true,
                         "projectile":  {
@@ -4158,7 +4158,7 @@
                         "mags_per_resupply":  2,
                         "resupply_rounds":  6,
                         "resupply_rounds_spm":  12,
-                        "reload_time_s":  4,
+                        "reload_time_s":  3.3,
                         "assisted_reload_time_s":  null,
                         "ergonomics":  25,
                         "demo":  10,
@@ -4169,7 +4169,7 @@
                                      ],
                         "charge_time_s":  1,
                         "one_handed":  false,
-                        "stationary_reload":  false,
+                        "stationary_reload":  true,
                         "requires_backpack":  false,
                         "self_damage_risk":  true,
                         "projectile":  {
