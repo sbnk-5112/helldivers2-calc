@@ -281,8 +281,11 @@
       }
     }
 
-    // 2. Shrapnel spread bonus on chaff
-    if (weapon.shrapnel && weapon.shrapnel.count >= 8 && tier === 'chaff') {
+    // 2. Shrapnel / Explosive Submunition spread bonus (RL-77 25× cluster explosions cover wide packs)
+    if (weapon.shrapnel && weapon.shrapnel.explosion && weapon.shrapnel.count >= 8) {
+      if (tier === 'chaff') mult = Math.max(mult, 3.2);
+      else if (tier === 'medium') mult = Math.max(mult, 1.55);
+    } else if (weapon.shrapnel && weapon.shrapnel.count >= 8 && tier === 'chaff') {
       mult = Math.max(mult, 2.0);
     }
 
@@ -486,7 +489,9 @@
       let burstTtk = Math.max(
         res.ttkNoReload !== null ? res.ttkNoReload : 0,
         (hasCharge && !res.isContinuous) ? (res.shotsToKill * effChargeS) : 0,
-        (effMagCap === 1 && !isFastSingleShot) ? cycleTime : 0
+        (effMagCap === 1 && !isFastSingleShot) ? cycleTime : 0,
+        // [BUG-038 fix]: slow-cycling multi-shot rifles (e.g. 32~50 RPM) still pay a bounded chamber cycle floor between 1-shot kills
+        (!res.isContinuous && effMagCap > 1 && res.shotsToKill === 1) ? Math.min(0.42, shotInterval * 0.28) : 0
       );
       if (isFastSingleShot) {
         // Mobile breach-loaders overlap brief pre-charge (<=0.5s) with aim acquisition, while still paying a small
@@ -503,7 +508,11 @@
       const slowThresh = isChargedExp ? 3.2 : 2.4;
       const medSlowPenalty = killTime > slowThresh ? (1 / (1 + (killTime - slowThresh) * 0.16)) : 1.0;
       const lowAmmoPenalty = (effMagCap === 1 && !isFastSingleShot && resupplyKills < 8) ? 0.58 : 1.0;
-      return ((kpsNorm * 0.62) + (magNorm * 0.19 + sustainNorm * 0.19) * speedGate) * medSlowPenalty * lowAmmoPenalty * rangePen;
+      // [BUG-038 fix]: Low-exposure mobile 1-shot medium deletion stability bonus (zero follow-up recoil / peek-and-delete)
+      const oneShotPeekBonus = (res.shotsToKill === 1 && !res.isContinuous && !weapon.stationary_reload && !weapon.braced_fire_required && burstTtk <= 0.65)
+        ? (isFastSingleShot ? 1.18 : 1.06)
+        : 1.0;
+      return ((kpsNorm * 0.62) + (magNorm * 0.19 + sustainNorm * 0.19) * speedGate) * medSlowPenalty * lowAmmoPenalty * oneShotPeekBonus * rangePen;
     }
     // [BUG-002, BUG-009, BUG-014 & BUG-022 fix] antiTank:
     // Balance burst stopping power + sustained cycle + capped AT sustain.
@@ -1183,8 +1192,20 @@
    * Score ALL weapons, throwables, and stratagems for a given faction & configuration.
    * Accepts swappable `config.benchmarks` for future custom benchmark target UI.
    */
+  function lookupSimBaked(simBaked, simProfile, kind, id, faction) {
+    if (!simBaked || !simProfile || simProfile === 'legacy') return null;
+    const p = simBaked.profiles && simBaked.profiles[simProfile];
+    const bucket = p && p.items && p.items[kind];
+    const item = bucket && bucket[id];
+    const fac = item && item.factions && item.factions[faction];
+    if (!fac || typeof fac.wc !== 'number' || typeof fac.cc !== 'number') return null;
+    return fac;
+  }
+
   function scoreAllEquipment(datasets, config = {}) {
     const faction = config.faction || 'terminids';
+    const simProfile = config.simProfile || 'A';
+    const simBaked = datasets.simBaked || null;
     const aimPresetObj = AIM_PRESETS[config.aimPreset] || AIM_PRESETS.practical;
     const aimWeight = typeof config.weakspotWeight === 'number'
       ? clamp(config.weakspotWeight, 0, 1)
@@ -1257,8 +1278,9 @@
     for (const row of rawTable) {
       const w = row.weapon;
       const demoInfo = computeWeaponDemolition(w, faction, enemyMap, row.simOpts, pierceShieldSet);
-      const waveClear = computeWeaponWaveClear(w);
-      const cc = computeWeaponCC(w);
+      const simW = lookupSimBaked(simBaked, simProfile, 'weapon', w.id, faction);
+      const waveClear = simW ? simW.wc : computeWeaponWaveClear(w);
+      const cc = simW ? simW.cc : computeWeaponCC(w);
 
       // [BUG-012 fix] Mobility/Escape delta from weapon traits (ergonomics goes into handling diagnostic, NOT here!)
       // Self-damaging explosive pistols (GP-31, GP-20) get 0; one-handed primaries get +1.8; non-explosive sidearms get +0.5.
@@ -1267,12 +1289,16 @@
         mobEsc += (w.slot === 'primary') ? 1.8 : 0.5;
       }
       if (w.stationary_reload) mobEsc -= 1.8;
+      if (w.braced_fire_required) mobEsc -= 0.7;
 
       // Self-damage risk (will be mitigated by matching armor passive at loadout level)
       let selfRiskType = null;
       let selfRiskPenalty = 0;
       if (w.id === 'las_17_double_edge_sickle') {
         selfRiskType = 'fire'; selfRiskPenalty = 1.6;
+      } else if (w.braced_fire_required) {
+        // [BUG-037 fix]: Standing-fire recoil ragdoll + mandatory crouch/prone exposure (not mitigated by explosive/fire armor)
+        selfRiskType = 'recoil'; selfRiskPenalty = 1.2;
       } else if (w.self_damage_risk) {
         if (w.projectile && w.projectile.damage_type === 'Spray') {
           selfRiskType = 'fire'; selfRiskPenalty = 1.2;
@@ -1311,6 +1337,7 @@
           ergonomics: w.ergonomics || 50,
           oneHanded: Boolean(w.one_handed),
           stationaryReload: Boolean(w.stationary_reload),
+          bracedFireRequired: Boolean(w.braced_fire_required),
           requiresBackpack: Boolean(w.requires_backpack),
           ammoModel: w.ammo_model || 'standard',
           selfRiskType,
@@ -1326,6 +1353,11 @@
     const throwableScores = {};
     for (const th of throwables) {
       const obj = scoreThrowable(th, faction, tagsData, armorMods);
+      const simT = lookupSimBaked(simBaked, simProfile, 'throwable', th.id, faction);
+      if (simT) {
+        obj.scores.waveClear = simT.wc;
+        obj.scores.cc = simT.cc;
+      }
       applyOverrides(obj, overrides.throwables);
       throwableScores[th.id] = obj;
     }
@@ -1368,6 +1400,7 @@
               antiAir: Math.max(...linkedObjs.map(o => o.meta.antiAir || 0)),
               ergonomics: primaryLink.meta.ergonomics,
               stationaryReload: primaryLink.meta.stationaryReload,
+              bracedFireRequired: linkedObjs.some(o => o.meta.bracedFireRequired),
               requiresBackpack: Boolean(st.is_backpack || linkedObjs.some(o => o.meta.requiresBackpack)),
               ammoModel: primaryLink.meta.ammoModel,
               selfRiskType: primaryLink.meta.selfRiskType,
@@ -1379,6 +1412,11 @@
       }
       if (!obj) {
         obj = scoreNonSupportStratagem(st, faction, tagsData, shipParams);
+        const simS = lookupSimBaked(simBaked, simProfile, 'stratagem', st.id, faction);
+        if (simS) {
+          obj.scores.waveClear = simS.wc;
+          obj.scores.cc = simS.cc;
+        }
       }
       applyOverrides(obj, overrides.stratagems);
       stratagemScores[st.id] = obj;
@@ -1386,6 +1424,7 @@
 
     return {
       faction,
+      simProfile,
       aimPreset: aimPresetObj.id,
       aimWeight,
       shipUpgrades: shipParams.isMax ? 'max' : 'basic',
@@ -1428,8 +1467,10 @@
 
     // Step A: Compute baseline P95 ceilings anchored to 'practical' aim & baseline ship/armor
     // so switching aimPreset, shipUpgrades, Siege-Ready, or Supply Pack produces a true visible delta!
+    const simProfile = config.simProfile || 'A';
     const baseline = scoreAllEquipment(datasets, {
       faction,
+      simProfile,
       aimPreset: 'practical',
       shipUpgrades: 'max',
       benchmarks: config.benchmarks
@@ -1452,6 +1493,7 @@
     // Step B: Score equipment with active armor passives & Supply Pack synergy against baseline P95 ceilings
     const scored = scoreAllEquipment(datasets, {
       faction,
+      simProfile,
       aimPreset: config.aimPreset,
       weakspotWeight: config.weakspotWeight,
       shipUpgrades: config.shipUpgrades || 'max',
@@ -1652,13 +1694,15 @@
     const minErgoBase = wieldedWeapons.length ? Math.min(...wieldedWeapons.map(w => (w.meta && w.meta.ergonomics) || 50)) : 50;
     const effErgo = clamp(minErgoBase + (armorMods.ergonomicsAdd || 0), 0, 100);
     const stationaryWeapons = wieldedWeapons.filter(w => w.meta && w.meta.stationaryReload).map(w => w.name_zh);
+    const bracedWeapons = wieldedWeapons.filter(w => w.meta && w.meta.bracedFireRequired).map(w => w.name_zh);
     let handlingLevel = 'agile';
     let handlingLabel = '操作靈活';
-    if (effErgo < 32 || stationaryWeapons.length > 0) {
-      handlingLevel = effErgo < 25 ? 'heavy' : 'moderate';
+    if (effErgo < 32 || stationaryWeapons.length > 0 || bracedWeapons.length > 0) {
+      handlingLevel = (effErgo < 25 || bracedWeapons.length > 0) ? 'heavy' : 'moderate';
       const parts = [];
       if (effErgo < 32) parts.push(`重型武器轉向偏慢（人機 ${effErgo}${armorMods.ergonomicsAdd ? '，已含巔峰體魄' : '，可搭巔峰體魄改善'}）`);
       if (stationaryWeapons.length > 0) parts.push(`含站樁換彈（${stationaryWeapons.join('、')}）`);
+      if (bracedWeapons.length > 0) parts.push(`含強制蹲／趴架槍（${bracedWeapons.join('、')}）`);
       handlingLabel = parts.join('；');
     } else if (armorMods.ergonomicsAdd > 0 && minErgoBase < 38) {
       synergyNotes.push(`巔峰體魄大幅改善重型武器手感（人機工效 ${minErgoBase} → ${effErgo}）`);

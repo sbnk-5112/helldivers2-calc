@@ -1,0 +1,1173 @@
+{
+  "_meta": {
+    "description": "人工維護之 2D 洗地與控場 Monte Carlo 模擬靶場參數檔（搭配 js/wave_sim_engine.js）。爬蟲腳本禁止覆蓋本檔案。",
+    "schema_version": "1.0",
+    "game_version": "01.008.001",
+    "updated_at": "2026-12-30",
+    "research_ref": "references/WAVE_SIM_DATA_RESEARCH.md"
+  },
+  "scenarios": {
+    "corridor": {
+      "label": "單向增援推進走廊（Diff-10 大潮）",
+      "weight": 0.70,
+      "type": "corridor",
+      "width_m": 42,
+      "length_m": 46,
+      "player_x": 0,
+      "player_y": 0,
+      "spawn_y_min": 28,
+      "spawn_y_max": 42,
+      "spawn_x_half": 19,
+      "breach_y": 3.0
+    },
+    "surround": {
+      "label": "360° 被包圍圓場（Diff-10 大潮）",
+      "weight": 0.30,
+      "type": "surround",
+      "radius_m": 30,
+      "player_x": 0,
+      "player_y": 0,
+      "spawn_r_min": 20,
+      "spawn_r_max": 28,
+      "breach_r": 3.5,
+      "cluster_count": 4,
+      "cluster_spread_deg": 52
+    }
+  },
+  "timing": {
+    "main_window_s": 15.0,
+    "dot_tail_s": 5.0,
+    "dt_s": 0.1,
+    "runs_per_case": 50,
+    "seed_base": 20261230,
+    "spawn_batches": [
+      { "t_s": 0.0, "ratio": 0.40 },
+      { "t_s": 2.0, "ratio": 0.35 },
+      { "t_s": 4.0, "ratio": 0.25 }
+    ],
+    "call_input_delay_s": 0.8,
+    "eagle_rearm_gap_s": 1.0,
+    "grenade_throw_interval_s": 2.8,
+    "grenade_flight_s": 0.7,
+    "grenade_scatter_m": 2.5,
+    "player_turn_speed_dps": 220,
+    "target_switch_delay_s": 0.25,
+    "min_explosive_safe_dist_m": 3.0,
+    "max_barrage_completion_s": 36.0,
+    "ai_sentry_skip_immune_prob": 0.65
+  },
+  "profiles": {
+    "A": {
+      "label": "A 版：救場經濟（Diff-10 大潮＋脫手時間／資源折算＋手榴彈上限 2 顆）",
+      "max_grenade_throws": 2,
+      "hands_busy_max_penalty": 0.38,
+      "apply_grenade_burn_penalty": true,
+      "apply_weapon_burn_penalty": true
+    },
+    "B": {
+      "label": "B 版：純傾瀉物理（Diff-10 大潮＋15 秒全力無限制傾瀉原始輸出）",
+      "max_grenade_throws": 99,
+      "hands_busy_max_penalty": 0.0,
+      "apply_grenade_burn_penalty": false,
+      "apply_weapon_burn_penalty": false
+    }
+  },
+  "scoring": {
+    "threat_weights": {
+      "light": 1,
+      "medium": 3,
+      "heavy": 5
+    },
+    "waveClear_weights": {
+      "kill": 0.60,
+      "chip_and_denial": 0.25,
+      "availability": 0.15
+    },
+    "cc_weights": {
+      "stall_threat_s": 0.55,
+      "delay_dist_m": 0.30,
+      "breach_prevented": 0.15
+    },
+    "availability": {
+      "limited_use_penalty_max_uses_3": 0.85,
+      "long_cd_floor": 0.78,
+      "grenade_carry_ref": 4
+    }
+  },
+  "status_models": {
+    "Fire": {
+      "duration_s": 3.0,
+      "dps": 100,
+      "ap": 4,
+      "scales_with_fire_mult": true,
+      "speed_mult": 1.0,
+      "source": "status data.json"
+    },
+    "BurningHeavy": {
+      "duration_s": 1.0,
+      "dps": 200,
+      "ap": 4,
+      "scales_with_fire_mult": true,
+      "speed_mult": 1.0,
+      "source": "status data.json"
+    },
+    "Fire_Panic": {
+      "duration_s": 1.0,
+      "strength": 0.25,
+      "net_progress_mult": 0.75,
+      "source": "status data.json + estimated progress mult"
+    },
+    "FlamerSlowed": {
+      "duration_s": 0.5,
+      "strength": 0.50,
+      "speed_mult": 0.70,
+      "source": "status data.json + estimated speed mult"
+    },
+    "Gas": {
+      "duration_s": 6.0,
+      "dps": 25,
+      "ap": 6,
+      "to_main_only": true,
+      "source": "status data.json"
+    },
+    "Gas_Var2": {
+      "duration_s": 10.0,
+      "dps": 25,
+      "ap": 6,
+      "to_main_only": true,
+      "source": "status data.json"
+    },
+    "Gas_Confusion": {
+      "duration_s": 5.0,
+      "strength": 0.25,
+      "net_progress_mult": 0.18,
+      "source": "status data.json + estimated confusion wander"
+    },
+    "Gas_Confusion_Var2": {
+      "duration_s": 9.0,
+      "strength": 0.25,
+      "net_progress_mult": 0.18,
+      "source": "status data.json + estimated confusion wander"
+    },
+    "Stun Small": {
+      "duration_s": 1.5,
+      "speed_mult": 0.35,
+      "source": "status data.json + estimated slow/stun mult"
+    },
+    "Stun Medium": {
+      "duration_s": 3.0,
+      "speed_mult": 0.10,
+      "source": "status data.json + estimated slow/stun mult"
+    },
+    "Stun Large": {
+      "duration_s": 5.0,
+      "speed_mult": 0.0,
+      "source": "status data.json"
+    },
+    "Stun Massive": {
+      "duration_s": 10.0,
+      "speed_mult": 0.0,
+      "source": "status data.json"
+    },
+    "Thermite": {
+      "duration_s": 1.0,
+      "dps": 150,
+      "ap": 7,
+      "speed_mult": 1.0,
+      "source": "status data.json"
+    },
+    "stagger_physics": {
+      "duration_s_base": 0.35,
+      "duration_s_heavy": 0.60,
+      "push_to_meters_scale": 0.045,
+      "push_max_m": 2.5
+    }
+  },
+  "enemies": {
+    "scavenger": {
+      "tier": "light",
+      "role": "melee",
+      "move_speed_ms": 3.6,
+      "hit_radius_m": 0.55,
+      "stagger_req": 1,
+      "fire_mult": 0.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "pouncer": {
+      "tier": "light",
+      "role": "melee",
+      "move_speed_ms": 4.4,
+      "hit_radius_m": 0.55,
+      "stagger_req": 1,
+      "fire_mult": 0.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "hunter": {
+      "tier": "light",
+      "role": "melee",
+      "move_speed_ms": 5.4,
+      "hit_radius_m": 0.75,
+      "stagger_req": 15,
+      "fire_mult": 0.7,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "warrior": {
+      "tier": "medium",
+      "role": "melee",
+      "move_speed_ms": 3.4,
+      "hit_radius_m": 0.85,
+      "stagger_req": 20,
+      "fire_mult": 0.8,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "hive_guard": {
+      "tier": "medium",
+      "role": "melee",
+      "move_speed_ms": 2.9,
+      "hit_radius_m": 0.95,
+      "stagger_req": 20,
+      "fire_mult": 0.8,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "nursing_spewer": {
+      "tier": "medium",
+      "role": "ranged",
+      "move_speed_ms": 2.8,
+      "hit_radius_m": 1.25,
+      "preferred_range_m": 10.0,
+      "stagger_req": 30,
+      "fire_mult": 1.0,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "alpha_commander": {
+      "tier": "medium",
+      "role": "melee",
+      "move_speed_ms": 4.2,
+      "hit_radius_m": 1.25,
+      "stagger_req": 25,
+      "fire_mult": 1.0,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "charger": {
+      "tier": "heavy",
+      "role": "melee",
+      "move_speed_ms": 6.0,
+      "charge_speed_ms": 9.0,
+      "hit_radius_m": 1.85,
+      "stagger_req": 38,
+      "fire_mult": 1.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 0.85
+    },
+    "bile_titan": {
+      "tier": "heavy",
+      "role": "ranged",
+      "move_speed_ms": 4.2,
+      "hit_radius_m": 2.8,
+      "preferred_range_m": 22.0,
+      "stagger_req": 50,
+      "fire_mult": 1.7,
+      "arc_mult": 1.0,
+      "immune_stun_ems": true,
+      "immune_gas_confusion": true,
+      "stun_duration_mult": 0.0
+    },
+    "trooper": {
+      "tier": "light",
+      "role": "ranged",
+      "move_speed_ms": 2.6,
+      "hit_radius_m": 0.55,
+      "preferred_range_m": 18.0,
+      "stagger_req": 10,
+      "fire_mult": 0.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "assault_raider": {
+      "tier": "light",
+      "role": "melee",
+      "move_speed_ms": 3.5,
+      "hit_radius_m": 0.55,
+      "stagger_req": 10,
+      "fire_mult": 0.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "berserker": {
+      "tier": "medium",
+      "role": "melee",
+      "move_speed_ms": 3.7,
+      "hit_radius_m": 0.75,
+      "stagger_req": 30,
+      "fire_mult": 1.25,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "devastator": {
+      "tier": "medium",
+      "role": "ranged",
+      "move_speed_ms": 2.4,
+      "hit_radius_m": 0.85,
+      "preferred_range_m": 18.0,
+      "stagger_req": 30,
+      "fire_mult": 1.25,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "heavy_devastator": {
+      "tier": "medium",
+      "role": "ranged",
+      "move_speed_ms": 2.2,
+      "hit_radius_m": 0.90,
+      "preferred_range_m": 18.0,
+      "stagger_req": 30,
+      "fire_mult": 1.25,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "reinforced_scout_strider": {
+      "tier": "medium",
+      "role": "ranged",
+      "move_speed_ms": 3.1,
+      "hit_radius_m": 1.0,
+      "preferred_range_m": 18.0,
+      "stagger_req": 30,
+      "fire_mult": 1.0,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "hulk_bruiser": {
+      "tier": "heavy",
+      "role": "ranged",
+      "move_speed_ms": 2.7,
+      "hit_radius_m": 1.6,
+      "preferred_range_m": 16.0,
+      "stagger_req": 40,
+      "fire_mult": 1.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 0.85
+    },
+    "hulk_scorcher": {
+      "tier": "heavy",
+      "role": "melee",
+      "move_speed_ms": 3.3,
+      "hit_radius_m": 1.6,
+      "stagger_req": 40,
+      "fire_mult": 1.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 0.85
+    },
+    "factory_strider": {
+      "tier": "heavy",
+      "role": "ranged",
+      "move_speed_ms": 1.8,
+      "hit_radius_m": 3.5,
+      "preferred_range_m": 25.0,
+      "stagger_req": 999,
+      "fire_mult": 1.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": true,
+      "immune_gas_confusion": true,
+      "stun_duration_mult": 0.0
+    },
+    "voteless": {
+      "tier": "light",
+      "role": "melee",
+      "move_speed_ms": 3.4,
+      "hit_radius_m": 0.55,
+      "stagger_req": 1,
+      "fire_mult": 0.75,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "overseer": {
+      "tier": "medium",
+      "role": "melee",
+      "move_speed_ms": 3.2,
+      "hit_radius_m": 0.75,
+      "stagger_req": 35,
+      "fire_mult": 1.0,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "elevated_overseer": {
+      "tier": "medium",
+      "role": "flying",
+      "move_speed_ms": 3.8,
+      "hit_radius_m": 0.75,
+      "preferred_range_m": 15.0,
+      "ignore_ground_fire": true,
+      "stagger_req": 30,
+      "fire_mult": 1.0,
+      "arc_mult": 1.0,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 1.0
+    },
+    "fleshmob": {
+      "tier": "medium",
+      "role": "melee",
+      "move_speed_ms": 4.5,
+      "hit_radius_m": 1.5,
+      "stagger_req": 45,
+      "fire_mult": 1.8,
+      "arc_mult": 1.8,
+      "immune_stun_ems": false,
+      "immune_gas_confusion": false,
+      "stun_duration_mult": 0.5
+    },
+    "harvester": {
+      "tier": "heavy",
+      "role": "ranged",
+      "move_speed_ms": 2.6,
+      "hit_radius_m": 2.2,
+      "preferred_range_m": 22.0,
+      "shield_hp": 1500,
+      "stagger_req": 40,
+      "fire_mult": 1.5,
+      "arc_mult": 1.0,
+      "immune_stun_ems": true,
+      "immune_gas_confusion": true,
+      "stun_duration_mult": 0.25
+    }
+  },
+  "waves": {
+    "terminids": [
+      { "enemy_id": "scavenger", "count": 15 },
+      { "enemy_id": "pouncer", "count": 11 },
+      { "enemy_id": "hunter", "count": 17 },
+      { "enemy_id": "warrior", "count": 13 },
+      { "enemy_id": "hive_guard", "count": 7 },
+      { "enemy_id": "nursing_spewer", "count": 4 },
+      { "enemy_id": "alpha_commander", "count": 4 },
+      { "enemy_id": "charger", "count": 4 }
+    ],
+    "automatons": [
+      { "enemy_id": "trooper", "count": 11 },
+      { "enemy_id": "assault_raider", "count": 8 },
+      { "enemy_id": "berserker", "count": 8 },
+      { "enemy_id": "devastator", "count": 4 },
+      { "enemy_id": "heavy_devastator", "count": 6 },
+      { "enemy_id": "reinforced_scout_strider", "count": 5 },
+      { "enemy_id": "hulk_bruiser", "count": 2 },
+      { "enemy_id": "hulk_scorcher", "count": 2 }
+    ],
+    "illuminate": [
+      { "enemy_id": "voteless", "count": 40 },
+      { "enemy_id": "overseer", "count": 6 },
+      { "enemy_id": "elevated_overseer", "count": 4 },
+      { "enemy_id": "fleshmob", "count": 4 },
+      { "enemy_id": "harvester", "count": 2 }
+    ]
+  },
+  "stratagem_sim": {
+    "eagle_cluster_bomb": {
+      "archetype": "line_lateral",
+      "call_time_s": 4.1,
+      "uses_base": 4,
+      "uses_upgraded": 5,
+      "cooldown_s": 15,
+      "bombs": 8,
+      "bomb_interval_s": 0.1,
+      "line_length_m": 46,
+      "line_width_m": 16,
+      "submunitions": {
+        "per_bomb": 8,
+        "scatter_radius_m": 8.0,
+        "dmg": 350,
+        "durable": 350,
+        "ap": 3,
+        "r1": 3,
+        "r2": 6,
+        "stun": 50,
+        "push": 40
+      },
+      "main_blast": { "dmg": 350, "durable": 350, "ap": 3, "r1": 1, "r2": 2, "stun": 50, "push": 40 }
+    },
+    "eagle_airstrike": {
+      "archetype": "line_lateral",
+      "call_time_s": 4.1,
+      "uses_base": 2,
+      "uses_upgraded": 3,
+      "cooldown_s": 15,
+      "bombs": 6,
+      "bomb_interval_s": 0.2,
+      "line_length_m": 40,
+      "line_width_m": 10,
+      "main_blast": { "dmg": 800, "durable": 800, "ap": 5, "r1": 5, "r2": 10, "stun": 50, "push": 40 }
+    },
+    "eagle_napalm_airstrike": {
+      "archetype": "line_lateral",
+      "call_time_s": 4.1,
+      "uses_base": 2,
+      "uses_upgraded": 3,
+      "cooldown_s": 15,
+      "bombs": 4,
+      "bomb_interval_s": 0.2,
+      "line_length_m": 48,
+      "line_width_m": 12,
+      "main_blast": { "dmg": 250, "durable": 250, "ap": 3, "r1": 2, "r2": 10, "stun": 50, "push": 40 },
+      "zone": { "type": "fire_pool", "radius_m": 8.0, "duration_s": 15.0, "statuses": ["Fire", "BurningHeavy"] }
+    },
+    "eagle_gas_airstrike": {
+      "archetype": "line_lateral",
+      "call_time_s": 4.1,
+      "uses_base": 2,
+      "uses_upgraded": 3,
+      "cooldown_s": 15,
+      "bombs": 3,
+      "bomb_interval_s": 0.25,
+      "line_length_m": 44,
+      "line_width_m": 10,
+      "main_blast": { "dmg": 0, "durable": 0, "ap": 6, "r1": 1, "r2": 12, "stun": 20, "push": 40 },
+      "zone": { "type": "gas_cloud", "radius_m": 12.0, "duration_s": 15.0, "statuses": ["Gas", "Gas_Confusion"] }
+    },
+    "eagle_strafing_run": {
+      "archetype": "line_longitudinal",
+      "call_time_s": 2.4,
+      "uses_base": 4,
+      "uses_upgraded": 5,
+      "cooldown_s": 15,
+      "rounds": 100,
+      "fire_duration_s": 1.5,
+      "line_length_m": 50,
+      "line_width_m": 6,
+      "explosive_every": 4,
+      "projectile": { "dmg": 350, "durable": 200, "ap": 5, "stun": 35, "push": 3 },
+      "main_blast": { "dmg": 350, "durable": 350, "ap": 3, "r1": 2.5, "r2": 5, "stun": 35, "push": 5 }
+    },
+    "eagle_500kg_bomb": {
+      "archetype": "single_point",
+      "call_time_s": 4.1,
+      "uses_base": 1,
+      "uses_upgraded": 2,
+      "cooldown_s": 15,
+      "main_blast": { "dmg": 1500, "durable": 1500, "ap": 6, "r1": 10, "r2": 25, "stun": 100, "push": 40 }
+    },
+    "eagle_110mm_rocket_pods": {
+      "archetype": "auto_heavy",
+      "call_time_s": 4.1,
+      "uses_base": 2,
+      "uses_upgraded": 3,
+      "cooldown_s": 15,
+      "bombs": 6,
+      "bomb_interval_s": 0.15,
+      "search_radius_m": 20,
+      "main_blast": { "dmg": 300, "durable": 300, "ap": 4, "r1": 1.6, "r2": 5, "stun": 40, "push": 15 }
+    },
+    "orbital_napalm_barrage": {
+      "archetype": "circular_barrage",
+      "call_time_s": 7.45,
+      "call_time_upgraded_s": 6.45,
+      "cooldown_s": 240,
+      "salvos": 5,
+      "bombs_per_salvo": 5,
+      "area_radius_m": 25,
+      "bomb_interval_s": 1.5,
+      "salvo_interval_s": 5.0,
+      "main_blast": { "dmg": 350, "durable": 350, "ap": 3, "r1": 3.3, "r2": 10, "stun": 50, "push": 40 },
+      "zone": { "type": "fire_pool", "radius_m": 10.0, "duration_s": 16.0, "statuses": ["Fire", "BurningHeavy"] }
+    },
+    "orbital_120mm_he_barrage": {
+      "archetype": "circular_barrage",
+      "call_time_s": 7.45,
+      "call_time_upgraded_s": 6.45,
+      "cooldown_s": 180,
+      "salvos": 5,
+      "salvos_upgraded": 6,
+      "bombs_per_salvo": 3,
+      "area_radius_m": 22,
+      "bomb_interval_s": 0.75,
+      "salvo_interval_s": 2.0,
+      "main_blast": { "dmg": 1200, "durable": 1200, "ap": 5, "r1": 3.3, "r2": 10, "stun": 70, "push": 40 }
+    },
+    "orbital_380mm_he_barrage": {
+      "archetype": "circular_barrage",
+      "call_time_s": 8.45,
+      "call_time_upgraded_s": 7.45,
+      "cooldown_s": 240,
+      "salvos": 5,
+      "salvos_upgraded": 6,
+      "bombs_per_salvo": 3,
+      "area_radius_m": 36,
+      "bomb_interval_s": 1.0,
+      "salvo_interval_s": 2.5,
+      "main_blast": { "dmg": 1500, "durable": 1500, "ap": 6, "r1": 4, "r2": 12, "stun": 70, "push": 60 }
+    },
+    "orbital_walking_barrage": {
+      "archetype": "walking_barrage",
+      "call_time_s": 5.45,
+      "call_time_upgraded_s": 4.45,
+      "cooldown_s": 240,
+      "salvos": 5,
+      "salvos_upgraded": 6,
+      "bombs_per_salvo": 3,
+      "area_radius_m": 16,
+      "salvo_step_m": 25,
+      "bomb_interval_s": 1.5,
+      "salvo_interval_s": 3.0,
+      "main_blast": { "dmg": 1500, "durable": 1500, "ap": 6, "r1": 4, "r2": 12, "stun": 70, "push": 60 }
+    },
+    "orbital_gatling_barrage": {
+      "archetype": "circular_barrage",
+      "call_time_s": 3.05,
+      "call_time_upgraded_s": 2.05,
+      "cooldown_s": 70,
+      "total_rounds": 240,
+      "total_rounds_upgraded": 300,
+      "duration_s": 11.0,
+      "duration_upgraded_s": 14.0,
+      "area_radius_m": 16,
+      "explosive_every": 4,
+      "projectile": { "dmg": 350, "durable": 200, "ap": 5, "stun": 35, "push": 3 },
+      "main_blast": { "dmg": 350, "durable": 350, "ap": 3, "r1": 1.5, "r2": 4.5, "stun": 35, "push": 5 }
+    },
+    "orbital_airburst_strike": {
+      "archetype": "circular_barrage",
+      "call_time_s": 4.45,
+      "call_time_upgraded_s": 3.45,
+      "cooldown_s": 90,
+      "salvos": 4,
+      "bombs_per_salvo": 1,
+      "area_radius_m": 20,
+      "bomb_interval_s": 0.0,
+      "salvo_interval_s": 4.0,
+      "submunitions": {
+        "per_bomb": 12,
+        "scatter_radius_m": 15.0,
+        "dmg": 350,
+        "durable": 350,
+        "ap": 3,
+        "r1": 3,
+        "r2": 6,
+        "bonus_ballistic_dmg": 300,
+        "bonus_ballistic_durable": 150,
+        "stun": 50,
+        "push": 40
+      }
+    },
+    "orbital_gas_strike": {
+      "archetype": "single_point",
+      "call_time_s": 4.45,
+      "call_time_upgraded_s": 3.45,
+      "cooldown_s": 75,
+      "main_blast": { "dmg": 0, "durable": 0, "ap": 6, "r1": 1, "r2": 15, "stun": 60, "push": 40 },
+      "zone": { "type": "gas_cloud", "radius_m": 15.0, "duration_s": 15.0, "statuses": ["Gas", "Gas_Confusion"] }
+    },
+    "orbital_ems_strike": {
+      "archetype": "single_point",
+      "call_time_s": 4.45,
+      "call_time_upgraded_s": 3.45,
+      "cooldown_s": 75,
+      "main_blast": { "dmg": 0, "durable": 0, "ap": 6, "r1": 1, "r2": 13, "stun": 60, "push": 15 },
+      "zone": { "type": "ems_field", "radius_m": 13.0, "duration_s": 15.0, "statuses": ["Stun Medium"] }
+    },
+    "orbital_laser": {
+      "archetype": "tracking_beam",
+      "call_time_s": 2.0,
+      "call_time_upgraded_s": 1.0,
+      "cooldown_s": 300,
+      "uses_base": 3,
+      "duration_s": 25.0,
+      "move_speed_ms": 10.0,
+      "search_radius_m": 50.0,
+      "dps": 600,
+      "durable_dps": 600,
+      "ap": 6,
+      "beam_radius_m": 1.8,
+      "statuses": ["Fire"]
+    },
+    "orbital_precision_strike": {
+      "archetype": "single_point",
+      "call_time_s": 2.0,
+      "cooldown_s": 80,
+      "main_blast": { "dmg": 1500, "durable": 1500, "ap": 6, "r1": 4, "r2": 12, "stun": 70, "push": 60 }
+    },
+    "orbital_railcannon_strike": {
+      "archetype": "auto_heavy",
+      "call_time_s": 1.0,
+      "cooldown_s": 180,
+      "bombs": 1,
+      "search_radius_m": 30,
+      "main_blast": { "dmg": 10000, "durable": 10000, "ap": 7, "r1": 2.5, "r2": 2.5, "stun": 60, "push": 50 }
+    },
+    "anti_personnel_minefield": {
+      "archetype": "minefield",
+      "call_time_s": 5.0,
+      "arming_time_s": 2.0,
+      "cooldown_s": 120,
+      "mine_count": 48,
+      "field_radius_m": 14.0,
+      "trigger_radius_m": 1.5,
+      "main_blast": { "dmg": 700, "durable": 700, "ap": 3, "r1": 1.2, "r2": 5, "stun": 30, "push": 30 }
+    },
+    "incendiary_mines": {
+      "archetype": "minefield",
+      "call_time_s": 5.0,
+      "arming_time_s": 2.0,
+      "cooldown_s": 120,
+      "mine_count": 48,
+      "field_radius_m": 14.0,
+      "trigger_radius_m": 1.5,
+      "main_blast": { "dmg": 300, "durable": 300, "ap": 3, "r1": 1.2, "r2": 4, "stun": 30, "push": 30 },
+      "zone": { "type": "fire_pool", "radius_m": 4.0, "duration_s": 12.0, "statuses": ["Fire"] }
+    },
+    "gas_mines": {
+      "archetype": "minefield",
+      "call_time_s": 5.0,
+      "arming_time_s": 2.0,
+      "cooldown_s": 120,
+      "mine_count": 48,
+      "field_radius_m": 14.0,
+      "trigger_radius_m": 1.5,
+      "main_blast": { "dmg": 3, "durable": 3, "ap": 6, "r1": 2, "r2": 6, "stun": 10, "push": 10 },
+      "zone": { "type": "gas_cloud", "radius_m": 6.0, "duration_s": 15.0, "statuses": ["Gas", "Gas_Confusion"] }
+    },
+    "anti_tank_mines": {
+      "archetype": "minefield",
+      "call_time_s": 5.0,
+      "arming_time_s": 2.0,
+      "cooldown_s": 120,
+      "mine_count": 18,
+      "field_radius_m": 14.0,
+      "trigger_radius_m": 2.0,
+      "min_trigger_tier": "heavy",
+      "main_blast": { "dmg": 2000, "durable": 2000, "ap": 5, "r1": 3, "r2": 7, "stun": 30, "push": 40 }
+    },
+    "tesla_tower": {
+      "archetype": "arc_sentry",
+      "call_time_s": 7.75,
+      "call_time_upgraded_s": 4.75,
+      "cooldown_s": 120,
+      "lifetime_s": 150,
+      "range_m": 20,
+      "spread_range_m": 10,
+      "chain_angle_deg": 300,
+      "splits": 2,
+      "chain_length": 2,
+      "fire_interval_s": 1.0,
+      "dmg": 600,
+      "durable": 600,
+      "ap": 4,
+      "stun": 35,
+      "push": 10,
+      "statuses": ["Stun Small"]
+    },
+    "machine_gun_sentry": {
+      "archetype": "bullet_sentry",
+      "call_time_s": 3.0,
+      "cooldown_s": 90,
+      "lifetime_s": 150,
+      "ammo": 175,
+      "rpm": 630,
+      "turn_speed_dps": 80,
+      "range_m": 45,
+      "projectile": { "dmg": 90, "durable": 23, "ap": 3, "stun": 20, "push": 12 }
+    },
+    "gatling_sentry": {
+      "archetype": "bullet_sentry",
+      "call_time_s": 3.0,
+      "cooldown_s": 150,
+      "lifetime_s": 150,
+      "ammo": 500,
+      "rpm": 1600,
+      "wind_up_s": 0.5,
+      "turn_speed_dps": 80,
+      "range_m": 45,
+      "projectile": { "dmg": 90, "durable": 23, "ap": 3, "stun": 20, "push": 12 }
+    },
+    "autocannon_sentry": {
+      "archetype": "explosive_sentry",
+      "call_time_s": 3.0,
+      "cooldown_s": 150,
+      "lifetime_s": 150,
+      "ammo": 24,
+      "rpm": 160,
+      "burst_size": 3,
+      "turn_speed_dps": 20,
+      "range_m": 50,
+      "projectile": { "dmg": 450, "durable": 450, "ap": 5, "stun": 40, "push": 10 },
+      "main_blast": { "dmg": 150, "durable": 150, "ap": 3, "r1": 2, "r2": 6, "stun": 40, "push": 30 }
+    },
+    "rocket_sentry": {
+      "archetype": "explosive_sentry",
+      "call_time_s": 3.0,
+      "cooldown_s": 150,
+      "lifetime_s": 150,
+      "ammo": 16,
+      "rpm": 90,
+      "turn_speed_dps": 40,
+      "range_m": 55,
+      "projectile": { "dmg": 525, "durable": 525, "ap": 5, "stun": 35, "push": 10 },
+      "main_blast": { "dmg": 150, "durable": 150, "ap": 3, "r1": 1, "r2": 4, "stun": 35, "push": 15 }
+    },
+    "mortar_sentry": {
+      "archetype": "mortar_sentry",
+      "call_time_s": 3.0,
+      "cooldown_s": 180,
+      "lifetime_s": 180,
+      "ammo": 36,
+      "rpm": 60,
+      "burst_size": 3,
+      "turn_speed_dps": 55,
+      "scatter_radius_m": 5.5,
+      "main_blast": { "dmg": 400, "durable": 400, "ap": 3, "r1": 3, "r2": 9, "stun": 35, "push": 40 }
+    },
+    "ems_mortar_sentry": {
+      "archetype": "mortar_sentry",
+      "call_time_s": 3.0,
+      "cooldown_s": 180,
+      "lifetime_s": 180,
+      "ammo": 16,
+      "rpm": 60,
+      "burst_size": 1,
+      "turn_speed_dps": 55,
+      "scatter_radius_m": 4.5,
+      "main_blast": { "dmg": 0, "durable": 0, "ap": 6, "r1": 1, "r2": 10, "stun": 50, "push": 20 },
+      "zone": { "type": "ems_field", "radius_m": 10.0, "duration_s": 7.0, "statuses": ["Stun Medium"] }
+    },
+    "gas_mortar_sentry": {
+      "archetype": "mortar_sentry",
+      "call_time_s": 3.0,
+      "cooldown_s": 180,
+      "lifetime_s": 180,
+      "ammo": 16,
+      "rpm": 80,
+      "burst_size": 1,
+      "turn_speed_dps": 55,
+      "scatter_radius_m": 4.5,
+      "main_blast": { "dmg": 20, "durable": 20, "ap": 6, "r1": 2, "r2": 7, "stun": 30, "push": 20 },
+      "zone": { "type": "gas_cloud", "radius_m": 7.0, "duration_s": 15.0, "statuses": ["Gas", "Gas_Confusion"] }
+    },
+    "flame_sentry": {
+      "archetype": "spray_sentry",
+      "call_time_s": 4.75,
+      "cooldown_s": 100,
+      "lifetime_s": 150,
+      "range_m": 16.0,
+      "cone_deg": 18.0,
+      "turn_speed_dps": 140,
+      "dps": 150,
+      "ap": 4,
+      "fuel_duration_s": 25.0,
+      "ground_pool_duration_s": 5.0,
+      "statuses": ["Fire", "Fire_Panic", "FlamerSlowed"]
+    },
+    "laser_sentry": {
+      "archetype": "beam_sentry",
+      "call_time_s": 4.75,
+      "cooldown_s": 150,
+      "lifetime_s": 180,
+      "range_m": 50.0,
+      "turn_speed_dps": 80,
+      "dps": 350,
+      "durable_dps": 200,
+      "ap": 4,
+      "statuses": ["Fire"]
+    },
+    "hmg_emplacement": {
+      "archetype": "manual_emplacement",
+      "call_time_s": 7.75,
+      "call_time_upgraded_s": 4.75,
+      "cooldown_s": 180,
+      "ammo": 600,
+      "rpm": 600,
+      "turn_speed_dps": 90,
+      "range_m": 50,
+      "projectile": { "dmg": 200, "durable": 40, "ap": 4, "stun": 25, "push": 15 }
+    },
+    "grenadier_battlement": {
+      "archetype": "manual_emplacement",
+      "call_time_s": 4.75,
+      "cooldown_s": 120,
+      "ammo": 60,
+      "rpm": 160,
+      "turn_speed_dps": 75,
+      "range_m": 45,
+      "main_blast": { "dmg": 400, "durable": 400, "ap": 3, "r1": 3.5, "r2": 7.5, "stun": 30, "push": 30 }
+    },
+    "anti_tank_emplacement": {
+      "archetype": "manual_emplacement",
+      "call_time_s": 7.75,
+      "call_time_upgraded_s": 4.75,
+      "cooldown_s": 180,
+      "ammo": 30,
+      "rpm": 12,
+      "turn_speed_dps": 60,
+      "range_m": 60,
+      "projectile": { "dmg": 1300, "durable": 1300, "ap": 6, "stun": 40, "push": 40 },
+      "main_blast": { "dmg": 300, "durable": 300, "ap": 4, "r1": 2, "r2": 6, "stun": 30, "push": 30 }
+    },
+    "k_9": {
+      "archetype": "arc_drone",
+      "cooldown_s": 480,
+      "range_m": 20,
+      "spread_range_m": 15,
+      "chain_angle_deg": 60,
+      "splits": 5,
+      "chain_length": 2,
+      "fire_interval_s": 5.0,
+      "dmg": 250,
+      "durable": 100,
+      "ap": 7,
+      "statuses": ["Stun Medium"]
+    },
+    "dog_breath": {
+      "archetype": "spray_drone",
+      "cooldown_s": 480,
+      "range_m": 20,
+      "cone_deg": 12,
+      "dps": 25,
+      "ap": 5,
+      "ground_pool_duration_s": 0.0,
+      "statuses": ["Gas_Var2", "Gas_Confusion_Var2"]
+    },
+    "hot_dog": {
+      "archetype": "spray_drone",
+      "cooldown_s": 480,
+      "range_m": 15,
+      "cone_deg": 14,
+      "dps": 150,
+      "ap": 4,
+      "ground_pool_duration_s": 4.0,
+      "statuses": ["Fire", "Fire_Panic", "FlamerSlowed"]
+    },
+    "guard_dog": {
+      "archetype": "bullet_drone",
+      "cooldown_s": 480,
+      "range_m": 30,
+      "rpm": 640,
+      "mag": 45,
+      "reload_s": 3.0,
+      "projectile": { "dmg": 65, "durable": 16, "ap": 3, "stun": 10, "push": 10 }
+    },
+    "rover": {
+      "archetype": "beam_drone",
+      "cooldown_s": 480,
+      "range_m": 35,
+      "dps": 250,
+      "durable_dps": 75,
+      "ap": 2,
+      "statuses": ["Fire"]
+    }
+  },
+  "weapon_overrides": {
+    "rl_77_airburst_rocket_launcher_m1": {
+      "mode": "flak",
+      "submunition_explosion": {
+        "count": 25,
+        "scatter_velocity_ms": 25,
+        "scatter_gravity_ms2": 4,
+        "scatter_lifetime_s": 0.8,
+        "scatter_lifetime_rand": 0.7,
+        "approx_scatter_radius_m": 14.0,
+        "dmg": 500,
+        "durable": 500,
+        "ap": 3,
+        "r1": 4,
+        "r2": 6,
+        "r3": 8,
+        "stun": 40,
+        "push": 30
+      },
+      "safe_dist_m": 18.0
+    },
+    "rl_77_airburst_rocket_launcher_m2": {
+      "mode": "cluster",
+      "submunition_explosion": {
+        "count": 25,
+        "approx_scatter_radius_m": 18.0,
+        "dmg": 500,
+        "durable": 500,
+        "ap": 3,
+        "r1": 4,
+        "r2": 6,
+        "r3": 8,
+        "stun": 40,
+        "push": 30
+      },
+      "safe_dist_m": 20.0
+    },
+    "flam_40_flamethrower": {
+      "range_m": 20.0,
+      "cone_deg": 14.0,
+      "fuel_duration_s": 18.6,
+      "dps": 150,
+      "ap": 4,
+      "ground_pool_duration_s": 5.0,
+      "ground_pool_radius_m": 2.8
+    },
+    "flam_66_torcher": {
+      "range_m": 20.0,
+      "cone_deg": 13.0,
+      "fuel_duration_s": 12.4,
+      "dps": 150,
+      "ap": 4,
+      "ground_pool_duration_s": 5.0,
+      "ground_pool_radius_m": 2.5
+    },
+    "p_72_crisper": {
+      "range_m": 20.0,
+      "cone_deg": 12.0,
+      "fuel_duration_s": 6.1,
+      "dps": 150,
+      "ap": 4,
+      "ground_pool_duration_s": 5.0,
+      "ground_pool_radius_m": 2.2
+    },
+    "b_flam_80_cremator": {
+      "range_m": 22.0,
+      "cone_deg": 16.0,
+      "dps": 225,
+      "ap": 4,
+      "ground_pool_duration_s": 5.5,
+      "ground_pool_radius_m": 3.0
+    },
+    "tx_41_sterilizer": {
+      "range_m": 47.0,
+      "cone_deg": 12.0,
+      "fuel_duration_s": 16.0,
+      "dps": 25,
+      "ap": 5,
+      "ground_pool_duration_s": 0.0,
+      "statuses": ["Gas_Var2", "Gas_Confusion_Var2"]
+    },
+    "arc_3_arc_thrower": {
+      "arc_geometry": {
+        "range_m": 55,
+        "spread_range_m": 40,
+        "chain_angle_deg": 60,
+        "aim_angle_deg": 3,
+        "splits": 1,
+        "chain_length": 1
+      }
+    },
+    "arc_12_blitzer": {
+      "arc_geometry": {
+        "range_m": 25,
+        "spread_range_m": 10,
+        "chain_angle_deg": 10,
+        "aim_angle_deg": 10,
+        "splits": 0,
+        "chain_length": 1
+      }
+    },
+    "plas_101_purifier_m2": {
+      "charge_time_s": 1.0
+    },
+    "plas_15_loyalist_m2": {
+      "charge_time_s": 1.0
+    },
+    "gl_52_de_escalator": {
+      "arc_geometry": {
+        "range_m": 10,
+        "spread_range_m": 1,
+        "chain_angle_deg": 300,
+        "aim_angle_deg": 180,
+        "splits": 2,
+        "chain_length": 2,
+        "dmg": 100,
+        "ap": 4,
+        "statuses": ["Stun Small"]
+      }
+    }
+  },
+  "throwable_overrides": {
+    "g_10_incendiary": {
+      "fuse_s": 2.9,
+      "zone": { "type": "fire_pool", "radius_m": 7.0, "duration_s": 20.0, "statuses": ["Fire"] }
+    },
+    "g_13_incendiary_impact": {
+      "fuse_s": 0.0,
+      "zone": { "type": "fire_pool", "radius_m": 7.0, "duration_s": 15.0, "statuses": ["Fire"] }
+    },
+    "g_8_immolation": {
+      "fuse_s": 0.0,
+      "zone": { "type": "fire_pool", "radius_m": 10.0, "duration_s": 27.0, "statuses": ["Fire"] }
+    },
+    "g_142_pyrotech": {
+      "fuse_s": 4.0,
+      "zone": { "type": "fire_pool", "radius_m": 5.0, "duration_s": 10.0, "statuses": ["Fire"] }
+    },
+    "g_4_gas": {
+      "fuse_s": 2.9,
+      "zone": { "type": "gas_cloud", "radius_m": 7.0, "duration_s": 15.0, "statuses": ["Gas", "Gas_Confusion"] }
+    },
+    "g_23_stun": {
+      "fuse_s": 1.8,
+      "statuses": ["Stun Large"]
+    },
+    "g_109_urchin": {
+      "fuse_s": 2.9,
+      "pulses": 4,
+      "pulse_interval_s": 2.9,
+      "statuses": ["Stun Large"]
+    },
+    "g_31_arc": {
+      "fuse_s": 3.0,
+      "pulses": 5,
+      "pulse_interval_s": 1.5,
+      "arc_geometry": {
+        "range_m": 10,
+        "spread_range_m": 6,
+        "chain_angle_deg": 180,
+        "aim_angle_deg": 180,
+        "splits": 2,
+        "chain_length": 2,
+        "dmg": 100,
+        "ap": 4,
+        "statuses": ["Stun Small"]
+      }
+    },
+    "g_11_caltrops": {
+      "fuse_s": 1.0,
+      "mine_count": 6,
+      "field_radius_m": 6.0,
+      "trigger_radius_m": 1.8,
+      "statuses": ["Stun Small"]
+    }
+  }
+}

@@ -74,6 +74,7 @@
     faction: 'terminids',
     aimPreset: 'practical',
     shipUpgrades: 'max',
+    simProfile: 'A',
     showRef: true,
     overlayItemKey: null,
     loadout: {
@@ -93,14 +94,15 @@
 
   async function loadAllDatasets() {
     try {
-      const [wR, eR, tR, sR, stR, aR, oR] = await Promise.all([
+      const [wR, eR, tR, sR, stR, aR, oR, sbR] = await Promise.all([
         fetch('./data/weapons.json'),
         fetch('./data/enemies.json'),
         fetch('./data/throwables.json'),
         fetch('./data/stratagems.json'),
         fetch('./data/stratagem_tags.json'),
         fetch('./data/armor_chains.json'),
-        fetch('./data/rating_overrides.json')
+        fetch('./data/rating_overrides.json'),
+        fetch('./data/sim_baked.json')
       ]);
       if (!wR.ok || !eR.ok || !sR.ok) throw new Error('fetch failed');
       DATASETS = {
@@ -110,7 +112,8 @@
         stratagemsData: await sR.json(),
         stratagemTags: stR.ok ? await stR.json() : {},
         armorChains: aR.ok ? await aR.json() : { chains: {} },
-        ratingOverrides: oR.ok ? await oR.json() : {}
+        ratingOverrides: oR.ok ? await oR.json() : {},
+        simBaked: sbR.ok ? await sbR.json() : null
       };
     } catch (_) {
       if (window.HD2_DATA) {
@@ -482,7 +485,8 @@
     const scored = HD2Rating.scoreAllEquipment(DATASETS, {
       faction: state.faction,
       aimPreset: state.aimPreset,
-      shipUpgrades: state.shipUpgrades
+      shipUpgrades: state.shipUpgrades,
+      simProfile: state.simProfile
     });
     const grp = scored[state.catalog.kind] || {};
     const q = state.catalog.search.trim().toLowerCase();
@@ -519,8 +523,23 @@
     const ev = HD2Rating.evaluateLoadout(state.loadout, DATASETS, {
       faction: state.faction,
       aimPreset: state.aimPreset,
-      shipUpgrades: state.shipUpgrades
+      shipUpgrades: state.shipUpgrades,
+      simProfile: state.simProfile
     });
+
+    const simNote = document.getElementById('m3-sim-note');
+    if (simNote) {
+      if (state.simProfile === 'B') {
+        simNote.textContent = '⚠ 進階參考：假設 15 秒站樁全力傾瀉＋耗光整袋手榴彈（非一鍵救場標準，慎防高估武器／手榴彈）。';
+        simNote.style.color = '#fbbf24';
+      } else if (state.simProfile === 'legacy') {
+        simNote.textContent = '除錯對照：顯示改版前舊版洗地／控場評分公式與手動值。';
+        simNote.style.color = 'var(--muted)';
+      } else {
+        simNote.textContent = '2D 模擬（70% 推進走廊＋30% 包圍、Diff-10 大潮、脫手時間與資源折算；手榴彈限 2 顆）。';
+        simNote.style.color = 'var(--muted)';
+      }
+    }
 
     // Resolve overlay item if selected
     let overlayItem = null;
@@ -720,6 +739,14 @@
       state.shipUpgrades = e.target.value;
       renderMode3();
     });
+    const simProfSel = document.getElementById('m3-sim-profile');
+    if (simProfSel) {
+      simProfSel.value = state.simProfile;
+      simProfSel.addEventListener('change', e => {
+        state.simProfile = e.target.value;
+        renderMode3();
+      });
+    }
     document.getElementById('m3-show-ref').addEventListener('change', e => {
       state.showRef = e.target.checked;
       renderMode3();

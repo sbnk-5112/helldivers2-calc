@@ -490,7 +490,7 @@
     document.getElementById('m1-weapon-brief').innerHTML = `
       <div>${dmgLine}</div>
       <div>${ammoLine}</div>
-      <div><strong>彈道：</strong>初速 ${p.initial_velocity_ms} m/s｜阻力 ${Math.round(p.drag_coeff * 100)}%${weapon.explosion && weapon.explosion.inner_damage > 0 ? `｜<strong>爆炸：</strong>${weapon.explosion.inner_damage} (AP${weapon.explosion.inner_ap})` : ''}${weapon.explosion_arc ? `｜<strong>爆炸電弧：</strong>${weapon.explosion_arc.standard_damage}/${weapon.explosion_arc.durable_damage} (AP${weapon.explosion_arc.ap})` : ''}${weapon.shrapnel ? `｜<strong>破片：</strong>${weapon.shrapnel.standard_damage}/${weapon.shrapnel.durable_damage} (AP${weapon.shrapnel.ap}) ×${weapon.shrapnel.count}` : ''}</div>
+      <div><strong>彈道：</strong>初速 ${p.initial_velocity_ms} m/s｜阻力 ${Math.round(p.drag_coeff * 100)}%${weapon.explosion && weapon.explosion.inner_damage > 0 ? `｜<strong>爆炸：</strong>${weapon.explosion.inner_damage} (AP${weapon.explosion.inner_ap})` : ''}${weapon.explosion_arc ? `｜<strong>爆炸電弧：</strong>${weapon.explosion_arc.standard_damage}/${weapon.explosion_arc.durable_damage} (AP${weapon.explosion_arc.ap})` : ''}${weapon.shrapnel ? (weapon.shrapnel.explosion ? `｜<strong>子母彈爆破：</strong>${weapon.shrapnel.explosion.inner_damage}/${weapon.shrapnel.explosion.inner_durable} (AP${weapon.shrapnel.explosion.inner_ap}, r=${weapon.shrapnel.explosion.inner_radius_m}/${weapon.shrapnel.explosion.outer_radius_m}m) ×${weapon.shrapnel.count}` : `｜<strong>破片：</strong>${weapon.shrapnel.standard_damage}/${weapon.shrapnel.durable_damage} (AP${weapon.shrapnel.ap}) ×${weapon.shrapnel.count}`) : ''}</div>
       ${weapon.notes ? `<div style="margin-top:4px;">${weapon.notes}</div>` : ''}
     `;
 
@@ -690,12 +690,25 @@
 
       if (s.shrapnel) {
         const sh = s.shrapnel;
-        stepsHtml.push(`
-          <div class="step-block">
-            <h3>步驟 3：破片傷害（預估命中 ${sh.hits} / ${sh.countMax} 片） ${penBadge(sh.pen)}</h3>
-            <div class="formula">單片傷害 = floor((${weapon.shrapnel.standard_damage}×${(1 - part.durability).toFixed(2)} + ${weapon.shrapnel.durable_damage}×${part.durability.toFixed(2)}) × ${sh.pen.mult}) = ${sh.perPieceDamage}｜合計 = <strong>${sh.partDamage}</strong></div>
-          </div>
-        `);
+        if (sh.isExplosiveSubmunition && weapon.shrapnel.explosion) {
+          const se = weapon.shrapnel.explosion;
+          const mainNote = sh.mainAffectedDamage > 0
+            ? `｜部位免爆轉傷本體 (AV${enemy.main_av}) = <strong>${sh.mainAffectedDamage}</strong>`
+            : '';
+          stepsHtml.push(`
+            <div class="step-block">
+              <h3>步驟 3：子母彈爆破傷害（預估重疊命中 ${sh.hits} / ${sh.countMax} 顆，r=${se.inner_radius_m}/${se.outer_radius_m}m） ${penBadge(sh.pen)}</h3>
+              <div class="formula">單顆子母彈對部位 = floor((${se.inner_damage}×${(1 - part.durability).toFixed(2)} + ${se.inner_durable}×${part.durability.toFixed(2)}) × ${sh.pen.mult} × (1 - ${part.exdr})) = ${sh.perPieceDamage}｜部位合計 = <strong>${sh.partDamage}</strong>${mainNote}</div>
+            </div>
+          `);
+        } else {
+          stepsHtml.push(`
+            <div class="step-block">
+              <h3>步驟 3：破片傷害（預估命中 ${sh.hits} / ${sh.countMax} 片） ${penBadge(sh.pen)}</h3>
+              <div class="formula">單片傷害 = floor((${weapon.shrapnel.standard_damage}×${(1 - part.durability).toFixed(2)} + ${weapon.shrapnel.durable_damage}×${part.durability.toFixed(2)}) × ${sh.pen.mult}) = ${sh.perPieceDamage}｜合計 = <strong>${sh.partDamage}</strong></div>
+            </div>
+          `);
+        }
       }
 
       if (s.dot) {

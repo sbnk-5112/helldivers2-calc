@@ -153,25 +153,55 @@
       };
     }
 
-    // 3. Shrapnel
+    // 3. Shrapnel / Explosive Submunitions (e.g. RL-77 25× cluster bomblets with 500 AP3 blast each)
     let shrapnelResult = null;
     if (weapon.shrapnel && !falloff.outOfRange) {
       const shrap = weapon.shrapnel;
-      const shrapPen = getArmorPenResult(shrap.ap, part.av);
-      const shrapMixed = shrap.standard_damage * (1 - part.durability) + shrap.durable_damage * part.durability;
-      const shrapPerPieceExact = shrapMixed * shrapPen.mult;
-      const shrapPerPieceFloored = Math.floor(shrapPerPieceExact);
-      const shrapPartTotal = shrapPerPieceFloored * shrapnelHits;
+      if (shrap.explosion && includeExplosion) {
+        const sExp = shrap.explosion;
+        const shrapPen = getArmorPenResult(sExp.inner_ap, part.av);
+        const shrapMixed = sExp.inner_damage * (1 - part.durability) + (sExp.inner_durable !== undefined ? sExp.inner_durable : sExp.inner_damage) * part.durability;
+        const shrapPerPieceExact = shrapMixed * shrapPen.mult * (1 - part.exdr);
+        const shrapPerPieceFloored = Math.floor(shrapPerPieceExact);
+        const shrapPartTotal = shrapPerPieceFloored * shrapnelHits;
 
-      shrapnelResult = {
-        countMax: shrap.count,
-        hits: shrapnelHits,
-        ap: shrap.ap,
-        pen: shrapPen,
-        perPieceExact: shrapPerPieceExact,
-        perPieceDamage: shrapPerPieceFloored,
-        partDamage: shrapPartTotal
-      };
+        const shrapMainPen = getArmorPenResult(sExp.inner_ap, enemy.main_av);
+        const shrapMainExdr = enemy.main_exdr !== undefined ? enemy.main_exdr : 0;
+        const shrapMainPerPiece = Math.floor(sExp.inner_damage * shrapMainPen.mult * (1 - shrapMainExdr));
+        const shrapMainAffectedTotal = (part.is_main_pool || part.exdr >= 1) ? (shrapMainPerPiece * shrapnelHits) : 0;
+
+        shrapnelResult = {
+          isExplosiveSubmunition: true,
+          countMax: shrap.count,
+          hits: shrapnelHits,
+          ap: sExp.inner_ap,
+          pen: shrapPen,
+          mainPen: shrapMainPen,
+          perPieceExact: shrapPerPieceExact,
+          perPieceDamage: shrapPerPieceFloored,
+          partDamage: shrapPartTotal,
+          mainPerPieceDamage: shrapMainPerPiece,
+          mainAffectedDamage: shrapMainAffectedTotal
+        };
+      } else if (!shrap.explosion) {
+        const shrapPen = getArmorPenResult(shrap.ap, part.av);
+        const shrapMixed = shrap.standard_damage * (1 - part.durability) + shrap.durable_damage * part.durability;
+        const shrapPerPieceExact = shrapMixed * shrapPen.mult;
+        const shrapPerPieceFloored = Math.floor(shrapPerPieceExact);
+        const shrapPartTotal = shrapPerPieceFloored * shrapnelHits;
+
+        shrapnelResult = {
+          isExplosiveSubmunition: false,
+          countMax: shrap.count,
+          hits: shrapnelHits,
+          ap: shrap.ap,
+          pen: shrapPen,
+          perPieceExact: shrapPerPieceExact,
+          perPieceDamage: shrapPerPieceFloored,
+          partDamage: shrapPartTotal,
+          mainAffectedDamage: 0
+        };
+      }
     }
 
     // 4. Status DoT (Fire / Gas) applied to Main HP over firing duration
@@ -196,20 +226,22 @@
       (shrapnelResult ? shrapnelResult.partDamage : 0)
     ).toFixed(2));
 
+    const isSubmunitionExp = Boolean(shrapnelResult && shrapnelResult.isExplosiveSubmunition);
     const ballisticPartDmg =
       directPartTotal +
       (expArcResult ? expArcResult.partDamage : 0) +
-      (shrapnelResult ? shrapnelResult.partDamage : 0);
+      ((shrapnelResult && !isSubmunitionExp) ? shrapnelResult.partDamage : 0);
 
     // [BUG-033 fix] Official Wiki Damage#Explosion_Damage:
     // - Explosion-vulnerable parts (exdr < 1): part explosion damage transfers to Main via percent_to_main IGNORING Main AV & Main ExDR.
     // - 100% Explosion-immune parts (exdr >= 1): part takes 0 explosion damage, triggering 1× "Affected By Explosion" onto Main (checks Main AV).
-    const expPartToMain = (expResult && !part.is_main_pool && part.exdr < 1)
-      ? (expResult.partDamage * part.percent_to_main)
-      : 0;
-    const affectedByExpToMain = (expResult && (part.is_main_pool || part.exdr >= 1))
-      ? expResult.mainDamage
-      : 0;
+    const expPartToMain = (
+      ((expResult && !part.is_main_pool && part.exdr < 1) ? expResult.partDamage : 0) +
+      ((isSubmunitionExp && !part.is_main_pool && part.exdr < 1) ? shrapnelResult.partDamage : 0)
+    ) * part.percent_to_main;
+    const affectedByExpToMain =
+      ((expResult && (part.is_main_pool || part.exdr >= 1)) ? expResult.mainDamage : 0) +
+      (isSubmunitionExp ? (shrapnelResult.mainAffectedDamage || 0) : 0);
 
     const ballisticToMainPerShot = ballisticPartDmg * part.percent_to_main + expPartToMain;
     const explosionToMainPerShot = affectedByExpToMain;

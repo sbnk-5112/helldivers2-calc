@@ -45,8 +45,9 @@ if (Test-Path $zhPath) {
 }
 
 $oneHandedPatterns = '^(SMG-37|SMG-72|MP-98|STA-11|CB-9|P-|GP-|LAS-7|LAS-58|PLAS-15|SG-22\s)'
-$stationaryReloadPatterns = '^(MG-43|MG-206|AC-8|GR-8|FAF-14|RL-77|STA-X3)'
-$backpackPatterns = '^(AC-8|GR-8|FAF-14|RL-77|STA-X3|B/FLAM-80|M-1000|GL-28)'
+$stationaryReloadPatterns = '^(MG-43|MG-206|AC-8|GR-8|FAF-14|RL-77|STA-X3|AMW-20)'
+$backpackPatterns = '^(AC-8|GR-8|FAF-14|RL-77|STA-X3|B/FLAM-80|M-1000|GL-28|AMW-20)'
+$bracedFirePatterns = '^(AMW-20)'
 $backpackFedPatterns = '^(B/FLAM-80|M-1000|GL-28)'
 $expendablePatterns = '^(EAT-|MLS-4X|MGX-42)'
 $infinitePatterns = '^(ARC-3|ARC-12|LAS-99|LAS-44)'
@@ -195,13 +196,29 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
                         if ($sProj) {
                             $sDmg = $rawData.damage.($sProj.damage_id)
                             if ($sDmg) {
+                                $subExpObj = $null
+                                if ($sProj.explosion_id -and $rawData.explosion.PSObject.Properties.Name -contains $sProj.explosion_id) {
+                                    $seRaw = $rawData.explosion.($sProj.explosion_id)
+                                    $seDmg = $rawData.damage.($seRaw.damage_id)
+                                    if ($seDmg) {
+                                        $subExpObj = [ordered]@{
+                                            inner_damage = [int]$seDmg.dmg
+                                            inner_durable = [int]$seDmg.dmg2
+                                            inner_ap = [int]$seDmg.ap1
+                                            inner_radius_m = [double]$seRaw.r1
+                                            outer_radius_m = [double]$seRaw.r2
+                                            demo = [int]$seDmg.demo
+                                        }
+                                    }
+                                }
                                 $shrapObj = [ordered]@{
                                     count = [int]$eRaw.shrapnel_count
-                                    default_hit_count = [Math]::Min([int]$eRaw.shrapnel_count, 4)
+                                    default_hit_count = if ($null -ne $subExpObj) { [Math]::Min([int]$eRaw.shrapnel_count, 3) } else { [Math]::Min([int]$eRaw.shrapnel_count, 4) }
                                     standard_damage = [int]$sDmg.dmg
                                     durable_damage = [int]$sDmg.dmg2
                                     ap = [int]$sDmg.ap1
                                 }
+                                if ($null -ne $subExpObj) { $shrapObj.explosion = $subExpObj }
                             }
                         }
                     }
@@ -410,6 +427,8 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
         if ($key -eq 'RS-422 RAILGUN') { $reloadS = 1.4 }
         if ($key -eq 'FAF-14 SPEAR') { $reloadS = 4.2 }
         if ($key -eq 'RL-77 AIRBURST ROCKET LAUNCHER') { $reloadS = 5.0 }
+        if ($key -eq 'AMW-20 APEX') { $reloadS = 5.0 }
+        if ($key -eq 'S-11 SPEARGUN') { $reloadS = 2.5 }
 
         $assistedReloadS = $null
         if ($key -eq 'AC-8 AUTOCANNON') { $assistedReloadS = 1.32 } # 0.66s per 5-rd clip (1.32s per 10-rd full mag)
@@ -417,6 +436,7 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
         elseif ($key -eq 'FAF-14 SPEAR') { $assistedReloadS = 1.1 }
         elseif ($key -eq 'RL-77 AIRBURST ROCKET LAUNCHER') { $assistedReloadS = 1.2 }
         elseif ($key -eq 'STA-X3 W.A.S.P. LAUNCHER') { $assistedReloadS = 1.0 }
+        elseif ($key -eq 'AMW-20 APEX') { $assistedReloadS = 3.0 }
 
         $modeLabel = ""
         if ($lvl1.Count -gt 1) {
@@ -430,7 +450,8 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
         $safeId = (($key.ToLower() -replace '[^a-z0-9]+', '_').Trim('_'))
         if ($lvl1.Count -gt 1) { $safeId = "${safeId}_m${modeIdx}" }
 
-        $selfDmgRisk = ($null -ne $expObj -and $expObj.inner_radius_m -ge 2.0) -or ($key -eq 'LAS-17 DOUBLE-EDGE SICKLE') -or ($isSpray -and $projObj.element -eq 'fire')
+        $isBracedFire = ($key.ToUpper() -match $bracedFirePatterns)
+        $selfDmgRisk = ($null -ne $expObj -and $expObj.inner_radius_m -ge 2.0) -or ($key -eq 'LAS-17 DOUBLE-EDGE SICKLE') -or ($isSpray -and $projObj.element -eq 'fire') -or $isBracedFire
 
         $noteParts = @()
         if ($ammoModel -eq 'expendable') { $noteParts += "拋棄式武器（不可由補給包補彈，依戰備冷卻呼叫）。" }
@@ -553,6 +574,7 @@ foreach ($prop in $rawData.weapons.PSObject.Properties) {
             charge_time_s = $chargeTime
             one_handed = $oneHanded
             stationary_reload = $stationaryReload
+            braced_fire_required = $isBracedFire
             requires_backpack = $requiresBackpack
             self_damage_risk = $selfDmgRisk
             projectile = $projObj

@@ -248,7 +248,7 @@
                         "one_handed":  false,
                         "stationary_reload":  true,
                         "requires_backpack":  true,
-                        "self_damage_risk":  false,
+                        "self_damage_risk":  true,
                         "projectile":  {
                                            "pellets":  1,
                                            "standard_damage":  1550,
@@ -264,7 +264,8 @@
                         "explosion_arc":  null,
                         "shrapnel":  null,
                         "dot":  null,
-                        "notes":  ""
+                        "notes":  "需蹲下或趴下射擊（站姿射擊會反震震飛並自傷）；5 秒站樁換彈（協同 3 秒），需搭配彈藥背包。",
+                        "braced_fire_required":  true
                     },
                     {
                         "id":  "apw_1_anti_materiel_rifle",
@@ -4691,13 +4692,21 @@
                         "explosion_arc":  null,
                         "shrapnel":  {
                                          "count":  25,
-                                         "default_hit_count":  4,
+                                         "default_hit_count":  3,
                                          "standard_damage":  150,
                                          "durable_damage":  150,
-                                         "ap":  3
+                                         "ap":  3,
+                                         "explosion":  {
+                                                           "inner_damage":  500,
+                                                           "inner_durable":  500,
+                                                           "inner_ap":  3,
+                                                           "inner_radius_m":  4,
+                                                           "outer_radius_m":  6,
+                                                           "demo":  20
+                                                       }
                                      },
                         "dot":  null,
-                        "notes":  "附帶 AP3 爆炸（150 傷，內圈 3m）。 附帶 25 片 AP3 破片。"
+                        "notes":  "附帶 AP3 主爆（150 傷，內圈 3m）＋ 25 顆子母彈（每顆引爆 500 傷 / 500 耐久、AP3、r=4/6m）。"
                     },
                     {
                         "id":  "rl_77_airburst_rocket_launcher_m2",
@@ -4752,13 +4761,21 @@
                         "explosion_arc":  null,
                         "shrapnel":  {
                                          "count":  25,
-                                         "default_hit_count":  4,
+                                         "default_hit_count":  3,
                                          "standard_damage":  150,
                                          "durable_damage":  150,
-                                         "ap":  3
+                                         "ap":  3,
+                                         "explosion":  {
+                                                           "inner_damage":  500,
+                                                           "inner_durable":  500,
+                                                           "inner_ap":  3,
+                                                           "inner_radius_m":  4,
+                                                           "outer_radius_m":  6,
+                                                           "demo":  20
+                                                       }
                                      },
                         "dot":  null,
-                        "notes":  "附帶 AP3 爆炸（150 傷，內圈 3m）。 附帶 25 片 AP3 破片。"
+                        "notes":  "附帶 AP3 主爆（150 傷，內圈 3m）＋ 25 顆子母彈（每顆引爆 500 傷 / 500 耐久、AP3、r=4/6m）。"
                     },
                     {
                         "id":  "rs_422_railgun",
