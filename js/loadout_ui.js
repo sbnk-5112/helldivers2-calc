@@ -444,12 +444,14 @@
         <div class="m3-alert m3-alert-info">
           <strong>${ts.verdictTitle || '✅ 八維均達實戰門檻，無致命短板！'}</strong>
           <div style="margin-top:4px;">惟 <strong>${bListStr}</strong> 略低於此陣營高難參考線，${ts.verdictBody || '遇到對應高壓戰況時建議注意站位節奏或與隊友互補。'}</div>
+          ${squadHtml}
         </div>
       `);
     } else if (!d.demolitionMissing) {
       blocks.push(`
         <div class="m3-alert m3-alert-good">
           <strong>${(ts && ts.verdictTitle) || '🏆 陣營高難完全體輪廓'}：</strong>${(ts && ts.verdictBody) || '八維全面覆蓋此陣營高壓需求，可獨立應對絕大多數戰況！'}
+          ${squadHtml}
         </div>
       `);
     }

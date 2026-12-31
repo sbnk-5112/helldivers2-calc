@@ -24092,7 +24092,7 @@ window.HD2_DATA = {
                                                        "tags":  [
                                                                     "fast_cd",
                                                                     "area_denial",
-                                                                    "shield_stripper"
+                                                                    "pierce_shield_spawner"
                                                                 ],
                                                        "functional_scores":  {
                                                                                  "chaff":  5.0,
@@ -24101,7 +24101,7 @@ window.HD2_DATA = {
                                                                                  "waveClear":  7.6,
                                                                                  "demolition":  3.5
                                                                              },
-                                                       "notes":  "70 秒超短冷卻 AP5 連續轟炸，專門壓住蟲穴噴發口與打破光能護盾。"
+                                                       "notes":  "70 秒超短冷卻 AP5 連續轟炸，專門壓住蟲穴噴發口，直丟光能曲速船亦可破盾後硬灌船體直拆（路線 A）。"
                                                    },
                        "orbital_airburst_strike":  {
                                                        "tags":  [
