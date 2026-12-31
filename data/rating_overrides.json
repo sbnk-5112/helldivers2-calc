@@ -2,7 +2,7 @@
   "_meta": {
     "description": "人工維護之八維評分微調覆寫檔（爬蟲腳本禁止覆蓋）。若實戰體感與純公式算分略有出入，可在此以裝備 ID 指定覆寫或加減修正值。",
     "schema_version": "1.0",
-    "updated_at": "2026-12-28",
+    "updated_at": "2026-12-31",
     "usage": "weapons / throwables / stratagems 下以裝備 id 為鍵，可用 set（直接覆寫 0~10）或 add（加減偏移）指定任一維度：chaff, medium, antiTank, waveClear, demolition, cc, mobilityEscape, survivability。"
   },
   "weapons": {
@@ -17,6 +17,18 @@
     "arc_12_blitzer": {
       "set": { "cc": 8.0 },
       "reason": "無限彈藥扇形電弧擊退與硬直，近身防壓制極穩。"
+    },
+    "las_17_double_edge_sickle_m1": {
+      "reason": "拔除過熱保護可持續傾瀉無換彈空窗，且高熱穿甲對密集小怪有過穿紅利，實戰清雜手感高於紙面單體分數。"
+    },
+    "las_17_double_edge_sickle_m2": {
+      "reason": "拔除過熱保護可持續傾瀉無換彈空窗，且高熱穿甲對密集小怪有過穿紅利，實戰清雜手感高於紙面單體分數。"
+    },
+    "las_17_double_edge_sickle_m3": {
+      "reason": "拔除過熱保護可持續傾瀉無換彈空窗，且高熱 AP3 對密集小怪有過穿紅利，實戰清雜手感可能被紙面單體分數低估。"
+    },
+    "las_17_double_edge_sickle_m4": {
+      "reason": "拔除過熱保護可持續傾瀉無換彈空窗，且滿熱 AP4 對密集小怪有過穿紅利，實戰清雜手感可能被紙面單體分數低估。"
     }
   },
   "throwables": {},

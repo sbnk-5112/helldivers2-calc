@@ -937,10 +937,22 @@
     const demo = th.demo || 0;
     const statuses = th.statuses || [];
     const isThermite = statuses.includes('Thermite') || th.id === 'g_123_thermite';
+    const isGasCloud = statuses.some(s => /^Gas$/i.test(s)) || statuses.includes('Gas_Confusion');
+    const isFirePool = statuses.includes('Fire') && !isThermite;
+    const isArcGrenade = Boolean(th.projectile && th.projectile.damage_type === 'Arc');
 
-    // Chaff / Medium / AntiTank (limited carry grenades are backup tools, not primary clearers)
-    let chaff = fs.chaff !== undefined ? fs.chaff : (dmg >= 150 && rOut >= 5 && !isThermite ? clamp(2.0 + (rOut / 10) * 1.8 * capMult, 0, 4.4) : 0);
-    let medium = fs.medium !== undefined ? fs.medium : (dmg >= 300 && ap >= 3 && !isThermite ? clamp(2.2 + (dmg / 1000) * 1.8, 0, 4.6) : 0);
+    // [BUG-046 fix]: Chaff / Medium / AntiTank (include sustained Gas/Fire DoT clouds & Arc bounce grenades, not only instant blast dmg!)
+    let chaff = fs.chaff !== undefined ? fs.chaff
+      : (dmg >= 150 && rOut >= 5 && !isThermite) ? clamp(2.0 + (rOut / 10) * 1.8 * capMult, 0, 4.4)
+      : (isFirePool && rOut >= 4) ? clamp(2.2 + (rOut / 10) * 1.2 * Math.min(1.25, capMult), 0, 3.7)
+      : (isGasCloud && rOut >= 5) ? clamp(1.7 + (rOut / 10) * 1.5 * Math.min(1.25, capMult), 0, 3.2)
+      : isArcGrenade ? clamp(1.8 * Math.min(1.2, capMult), 0, 2.4)
+      : 0;
+    let medium = fs.medium !== undefined ? fs.medium
+      : (dmg >= 300 && ap >= 3 && !isThermite) ? clamp(2.2 + (dmg / 1000) * 1.8, 0, 4.6)
+      : (isFirePool && rOut >= 4) ? clamp(1.1 + (rOut / 10) * 0.5, 0, 1.8)
+      : isArcGrenade ? clamp(1.2 * Math.min(1.15, capMult), 0, 1.6)
+      : 0;
     let antiTank = fs.antiTank !== undefined ? fs.antiTank : (ap >= 5 && dmg >= 1500 ? 7.5 : ap >= 4 && dmg >= 800 ? 3.2 : 0);
 
     // Wave Clear (capped realistically at <= 4.4 — grenades are local emergency tools, NEVER equal to Orbital/Eagle strikes!)
@@ -1856,6 +1868,10 @@
     else if (axes.antiTank >= 8.2) archetypes.push('專職反坦重砲位');
     if (axes.waveClear >= 7.8 && axes.chaff >= 6.8) archetypes.push('增援壓制洗地主力');
     else if (axes.waveClear >= 8.2) archetypes.push('危機救場爆破王牌');
+    // [#43 fix]: dedicated Chaff & Medium core archetypes so specialized horde/medium builds never fall into 萬金油
+    if (axes.chaff >= 8.0 && axes.medium >= 8.0 && axes.antiTank < 6.0) archetypes.push('正面清潮火力絞肉機');
+    else if (axes.chaff >= 8.2 && axes.medium < 8.0 && axes.waveClear < 7.8) archetypes.push('專職清雜護航位');
+    else if (axes.medium >= 8.2 && axes.antiTank < 7.5 && axes.chaff < 8.0) archetypes.push('中甲精英獵殺專家');
     if (ammoLevel === 'self_sufficient' && axes.demolition >= 7.0 && axes.chaff >= 6.2 && !hasSupplyPack) archetypes.push('永動獨狼推點流');
     if (hasSupplyPack && (axes.chaff >= 6.8 || axes.medium >= 7.0)) archetypes.push('後勤補給火力支援位');
     if (axes.cc >= 6.8 && archetypes.length < 2) archetypes.push('戰術控場保排輔助位');
@@ -1964,7 +1980,9 @@
       } else if (hasHeavySelfRisk) {
         gaps.push(`裝備自傷負擔偏重（生存 ${v} vs 參考 ${r}）：多件高危武器疊加扣掉 ${round1(netRiskPenalty)} 分生存，貼臉開火極易自爆自傷；建議拉開安全距離、改穿對應抗性甲或替換一件高危副武。`);
       } else if (axes.mobilityEscape >= 8.0) {
-        gaps.push(`高機動極限脆皮（生存 ${v} vs 參考 ${r}）：防線極薄但機動高達 ${axes.mobilityEscape}，請把位移／高地當作你的隱形護盾，一旦停步硬扛${F.survivalThreat}幾乎零容錯。`);
+        // [#41 fix]: only mention 位移／高地 when carrying a mobility pack; light armor without pack uses 跑動走位／拉開距離
+        const dodgeTool = hasMobilityPack ? '位移／高地' : '跑動走位／拉開距離';
+        gaps.push(`高機動極限脆皮（生存 ${v} vs 參考 ${r}）：防線極薄但機動高達 ${axes.mobilityEscape}，請把${dodgeTool}當作你的隱形護盾，一旦停步硬扛${F.survivalThreat}幾乎零容錯。`);
       } else if (faction === 'automatons') {
         const botHint = armorWeight.id === 'light'
           ? '機器人遠程流彈與火箭極多，輕甲無盾容錯率極低，務必嚴格卡掩體探頭對射'
@@ -2004,7 +2022,9 @@
       .filter(x => x.val >= 4.5 && x.diffT >= 10 && x.diffT < 18)
       .sort((a, b) => b.diffT - a.diffT);
 
-    // Rich 15-branch playstyle rhythm commentary
+    // Rich 18-branch playstyle rhythm commentary
+    const axisValues = AXIS_IDS.map(k => axes[k]);
+    const axisSpread = Math.max(...axisValues) - Math.min(...axisValues);
     let playstyleTip = '';
     if (turretSentryCount >= 3) {
       playstyleTip = '極致「全自動塔防工程」節奏：守撤離、昇旗與防禦資產任務體驗拉滿，開戰前錯開高點架設砲塔即可形成立體交叉火網，自己專注保塔與修補盲區。';
@@ -2013,7 +2033,8 @@
     } else if (turretSentryCount === 2) {
       playstyleTip = '偏向「交叉火力陣地防線」節奏：觸發增援或守點前搶先在高地／側翼錯開架設哨戒，讓砲塔分擔正面雜兵與中甲壓力，自己專注保砲台與點殺衝鋒重甲。';
     } else if (vehicleCount >= 1) {
-      playstyleTip = '偏向「機甲重裝突破」節奏：平時靠隨身武器與低冷卻戰備推進，把載具留到大型巢穴、旗幟或撤離點高壓波次一口氣輾壓。';
+      // [#48 fix]: faction-accurate spawner name
+      playstyleTip = `偏向「機甲重裝突破」節奏：平時靠隨身武器與低冷卻戰備推進，把載具留到大型${F.spawner}、旗幟或撤離點高壓波次一口氣輾壓。`;
     } else if ((hasFireGear && hasAreaGasOrEms) || (axes.cc >= 6.2 && axes.waveClear >= 7.2 && hasAreaGasOrEms)) {
       playstyleTip = '偏向「控殺一體焦土壓制」節奏：先用毒氣／靜電場把增援波釘在原地或打亂陣型，再讓火海與範圍爆炸吃滿全額傷害，控場兼收割效率極高。';
     } else if (axes.mobilityEscape >= 7.2 && axes.demolition >= 7.0) {
@@ -2029,6 +2050,12 @@
       playstyleTip = '偏向「中遠距點名重甲／精英」節奏：單體點殺極強但缺乏危機範圍救場，增援潮成形前建議提早拉開距離或跟緊清潮隊友，別陷入貼臉混戰。';
     } else if (axes.waveClear >= 7.8 && axes.antiTank < 6.5) {
       playstyleTip = `偏向「增援壓制／護航主力」節奏：專責把${F.waveEvent}直接按死，遇到${F.antiTank}時標記交給反坦隊友收頭最省資源。`;
+    } else if (axes.chaff >= 8.0 && axes.medium >= 8.0 && axes.antiTank < 6.0) {
+      playstyleTip = `偏向「正面清潮與中甲絞肉」節奏：專責蒸發${F.chaff}與${F.medium}、替全隊清出乾淨空間，遇到${F.antiTank}立刻標記交給反坦隊友收頭。`;
+    } else if (axes.chaff >= 8.2 && axes.medium < 8.0 && axes.waveClear < 7.8) {
+      playstyleTip = `偏向「常駐清雜護航」節奏：貼緊重武隊友清理貼臉${F.chaff}與巡邏隊，不讓雜兵打斷隊友換彈與瞄準，遇${F.antiTank}標記交給專職反坦處理。`;
+    } else if (axes.medium >= 8.2 && axes.antiTank < 7.5 && axes.chaff < 8.0) {
+      playstyleTip = `偏向「精英中甲點殺」節奏：優先蒸發${F.medium}等中排高威脅核心，徹底瓦解敵方中堅火力線。`;
     } else if (axes.survivability >= 7.4 && axes.cc >= 6.0) {
       playstyleTip = '偏向「正面陣地坦控前排」節奏：能頂在隊伍最前方吃壓控場、打斷衝鋒與火力壓制，為隊友撐出安心換彈與瞄弱點的空間。';
     } else if (hasSupplyPack && hasAmmoHungrySupport) {
@@ -2037,12 +2064,27 @@
       playstyleTip = '偏向「快節奏推點清道夫」節奏：巡邏隊能穩穩自理、據點巢穴拆得飛快，非常適合帶隊衝主支線目標。';
     } else if (axes.antiTank >= 7.5 && axes.waveClear >= 7.2) {
       playstyleTip = '攻防與救場兼備的「全能前線核心」節奏：重甲與失控增援波都能獨立接手，只要控好大招冷卻與彈藥節奏就能穩推高難。';
+    } else if (axisSpread >= 5.0) {
+      playstyleTip = '偏向「高度特化偏科」節奏：主力長板極為突出但另有明顯功能斷層，實戰務必圍繞強項發揮並仰賴隊友或補齊剩餘欄位。';
     } else {
       playstyleTip = '偏向「靈活補位／團隊協同」節奏：沒有過度極端的偏科，跟著團隊節奏控好交戰距離與戰備冷卻即可穩健發揮。';
     }
 
     // Build-specific combo / flavor highlights (max 3)
     const comboNotes = [];
+    const arcItemCount = items.filter(i => /arc_|blitzer|tesla|de_escalator|k_9|g_31_arc/i.test(i.id)).length;
+    if (stratIds.includes('one_true_flag')) {
+      const paladinExtra = (stratIds.includes('ballistic_shield_backpack') || armorPassive.id === 'peak_physique')
+        ? '（搭配彈道盾／巔峰體魄近戰浪漫拉滿，但實戰火力仍請多仰賴機甲、戰備與隊友！）'
+        : '（實戰火力請多仰賴機甲、戰備與隊友支援！）';
+      comboNotes.push(`🚩 民主聖騎士認證：手舉唯一真旗衝鋒全場士氣 +1000%！${paladinExtra}`);
+    }
+    if ((armorMods.ergonomicsAdd || 0) >= 25 && minErgoBase <= 18) {
+      comboNotes.push(`💪 肌肉猛男甩重砲：${armorPassive.name_zh}直接救活超低人機重武（人機 ${minErgoBase} → ${effErgo}），把笨重火神／重砲玩出指哪打哪手感！`);
+    }
+    if (arcItemCount >= 2) {
+      comboNotes.push('⚡ 高壓電弧雷神流：多件電弧連鎖硬直能把大群近戰怪活活電到動彈不得，但務必提醒隊友保持安全距離或同穿導電甲！');
+    }
     if (isDoubleEdgeSickle && armorMods.fireSelfRiskReduction >= 0.4) {
       comboNotes.push(hasSupplyPack
         ? `🔥 自燃永動體系：${armorPassive.name_zh}壓低雙刃鐮刀燒血代價，搭配補給包狂補治療針，就能常駐高熱 AP3/AP4 火力融化前線！`
@@ -2072,7 +2114,8 @@
       comboNotes.push(`💣 連環雷區封鎖（${mineCount} 種地雷）：能把隘口、${F.waveEvent}落點與撤退路線鋪成死亡走廊，拖延與範圍殺傷效率極高。`);
     }
     if (axes.survivability < 3.5 && axes.mobilityEscape >= 8.5) {
-      comboNotes.push(`🪽 極限拉打脆皮：靠超高機動與位移搶高地／拉距離保命，但生存僅 ${axes.survivability}，貼臉幾乎零容錯！`);
+      const kiteWord = hasMobilityPack ? '超高機動與位移搶高地／拉距離' : '輕甲高移速拉開距離與靈活走位';
+      comboNotes.push(`🪽 極限拉打脆皮：靠${kiteWord}保命，但生存僅 ${axes.survivability}，貼臉幾乎零容錯！`);
     }
     if ((hasFireGear && hasAreaGasOrEms) || (hasEmsOrStun && axes.waveClear >= 7.0)) {
       comboNotes.push('🧪 控殺連攜生效：先上混亂／定身封住走位，再交範圍傷害或火池收割，實戰清場倍率遠超單獨施放。');
@@ -2099,11 +2142,17 @@
 
     // Practical tactical cautions (ordered by real-world urgency; max 4 so critical warnings never get crowded out)
     const cautionNotes = [];
+    if (stratIds.length < 4) {
+      cautionNotes.push(`🧩 尚有 ${4 - stratIds.length} 個戰備格未填：可直接依下方缺口補上對應戰備（例如反坦、洗地或拆巢紅球）來完成配裝！`);
+    }
     if (hasDoubleSelfBoom) {
       cautionNotes.push('💥 雙自爆死角：主副武貼臉開火皆有爆炸自傷風險，被狂戰士／獵手貼身時沒有安全自衛手段，務必拉開距離或搭配控場手雷！');
     }
     if (hasUnmitigatedDoubleEdge) {
       cautionNotes.push(`🔥 雙刃鐮刀未搭防火甲：未穿阻燃／抗火護甲時高熱自燒掉血極快，務必嚴格控溫或靠補給包頻繁插針${isStealthArmor ? '（且自燃發光配潛行甲略顯反差）' : ''}！`);
+    }
+    if (stratIds.includes('tesla_tower') && (armorMods.arcSelfRiskReduction || 0) < 0.5) {
+      cautionNotes.push('⚡ 特斯拉電塔高壓警戒：未穿導電抗電甲時靠近極易被瞬間電成焦炭，務必架在側翼遠離隊友動線與近戰衝鋒路線！');
     }
     if (armorPassive.id === 'inflammable' && !hasFireGear && !isDoubleEdgeSickle) {
       cautionNotes.push(`🛡️ 護甲被動疑似空轉：目前穿「阻燃」但整套零火焰裝備（除針對焚燒兵團外可考慮換甲${hasAnyExplosiveSelfRisk ? '，有爆炸自傷可改搭防禦工事' : ''}）。`);
@@ -2126,6 +2175,16 @@
     }
     if (onlyUltimatumAt) {
       cautionNotes.push(`🎯 反坦單點押寶留意：目前重甲火力幾乎全壓在超短拋物線的「GP-20 最後通牒」${hasSupplyPack ? '（幸好有補給包撐彈量）' : '（且未帶補給包僅 2 發！）'}，遇遠距重甲或連續多隻大怪極易卡手。`);
+    }
+    if ((faction === 'automatons' || faction === 'illuminate') && antiAir.level === 'blind_spot') {
+      const airThreat = faction === 'automatons' ? '砲艇巡邏隊與砲艇工廠' : '魟艦與高空監察官';
+      cautionNotes.push(`✈️ 對空完全盲區：本套缺乏有效打擊${airThreat}的遠程對空手段，遇空中威脅務必先卡掩體並標記交給隊友！`);
+    }
+    if (stratIds.includes('ballistic_shield_backpack') && primaryItem && !primaryItem.meta.oneHanded) {
+      cautionNotes.push(`🛡️ 彈道盾雙手武留意：主武器「${primaryItem.name_zh}」為雙手武器，手持時彈道護盾會收至背後護背，正面舉盾僅適用單手副武／旗幟／單手衝鋒槍。`);
+    }
+    if (throwableItem && throwableItem.id === 'k_2_throwing_knife') {
+      cautionNotes.push('🔪 飛刀整活留意：K-2 飛刀無法拆巢或控場（八維貢獻皆為 0），高難實戰若非刻意追求無聲潛行／帥氣整活，建議改帶功能型手榴彈！');
     }
     if (stratIds.includes('eagle_cluster_bomb') && stratIds.includes('orbital_airburst_strike')) {
       cautionNotes.push(`💥 空爆＋集束雙誤傷王：兩張都是廣域清潮神牌兼友軍殺手，投放前務必標記並確認隊友${turretSentryCount >= 1 ? '與自家哨戒砲' : ''}安全距離！`);
@@ -2184,12 +2243,18 @@
         factionNote = '🤖 機器人實戰體檢：中遠距交戰結構穩健，善用掩體節奏與遠拆製造廠能有效壓低敵方增援壓力。';
       }
     } else {
-      if (axes.chaff >= 7.2 && axes.medium >= 7.0 && axes.demolition >= 7.0) {
+      // [#48 & #49 fix]: never praise shield breaking when demolition < 4.5 or shieldBreakTtk > 10s!
+      const weakIllumShip = axes.demolition < 4.5 || (demoDetail && demoDetail.routeA === 0 && (!demoDetail.shieldBreakerBest || demoDetail.shieldBreakerBest.ttk > 10));
+      if (axes.chaff >= 7.2 && axes.medium >= 7.0 && axes.demolition >= 7.0 && antiAir.level !== 'blind_spot') {
         factionNote = '🛸 光能實戰體檢：無票者屍潮、監察官／血肉暴徒與曲速船拆營節奏順暢，應對高難混編潮很得心應手。';
+      } else if (weakIllumShip) {
+        factionNote = `🛸 光能實戰體檢：缺乏快速破盾或穿盾直拆手段，掃蕩曲速船據點會非常吃力${antiAir.level === 'blind_spot' ? '，且對空盲區遇魟艦與高空監察官也極被動' : ''}。`;
       } else if (axes.chaff < 6.0) {
         factionNote = '🛸 光能實戰體檢：無票者數量極多且貼臉快，目前日常清雜偏吃緊，容易在換彈空窗被屍潮包夾。';
       } else if (axes.antiTank < 6.0) {
         factionNote = '🛸 光能實戰體檢：清無票者與監察官順手，但面對收割機破盾後的關節收頭與高血量單位會較耗時。';
+      } else if (antiAir.level === 'blind_spot') {
+        factionNote = '🛸 光能實戰體檢：地面清潮與拆營沒問題，但對空完全盲區，遇上魟艦俯衝與高空監察官只能卡掩體交給隊友。';
       } else {
         factionNote = '🛸 光能實戰體檢：破盾與多目標壓制節奏不錯，實戰優先處理空中的高階監察官與監視者避免無限叫援。';
       }
@@ -2258,6 +2323,13 @@
           : faction === 'illuminate'
             ? '帶毒氣／靜電場或高射速清潮的「控場護航隊友」'
             : '帶毒氣／靜電場或高擊退清潮的「控場保排隊友」');
+      } else if (axes.chaff >= 8.5) {
+        // [#41 fix]: player already dominates chaff (e.g. M-1000 Maxigun 10.0) — NEVER recommend another chaff-clear buddy!
+        addHint(faction === 'automatons'
+          ? '帶護盾中繼站或遠程反坦的「陣地保排隊友」'
+          : faction === 'illuminate'
+            ? '帶 500kg／軌道精準穿盾拆船與遠程對空的「攻堅點殺隊友」'
+            : '帶無後座力／長矛遠程秒衝鋒與泰坦的「重反坦保排隊友」');
       } else {
         // Player already owns gas/strong CC: never recommend duplicate gas/CC!
         addHint(faction === 'automatons'
@@ -2270,17 +2342,20 @@
 
     let squadPairing = '';
     if (pairingHints.length > 0 && (gaps.length > 0 || demolitionMissing)) {
-      const topPicks = pairingHints.slice(0, 2).join(' ＋ ');
+      // [#40 fix]: remove stray half-width spaces around topPicks
+      const topPicks = pairingHints.slice(0, 2).join('＋');
       if (hasStationaryMobilityDrag && axes.mobilityEscape < 6.0) {
-        squadPairing = `分工建議：開戰前請 ${topPicks} 幫穩住側翼與換彈空窗，讓你安心架砲點殺高威脅目標。`;
+        squadPairing = `分工建議：開戰前請${topPicks}幫穩住側翼與換彈空窗，讓你安心架砲點殺高威脅目標。`;
       } else if (turretSentryCount >= 3 || mineCount >= 2) {
-        squadPairing = `分工建議：你專職佈陣封鎖隘口與守點，搭配 ${topPicks} 負責機動推點與收掉壓陣大怪最順手。`;
+        squadPairing = `分工建議：你專職佈陣封鎖隘口與守點，搭配${topPicks}負責機動推點與收掉壓陣大怪最順手。`;
       } else if (axes.chaff >= 7.5 && axes.demolition >= 7.5 && gapIds.includes('antiTank')) {
-        squadPairing = `分工建議：你專心當清潮拆點引擎，看到${F.antiTank}立刻標記交給隊友處理；最搭 ${topPicks}。`;
+        squadPairing = `分工建議：你專心當清潮拆點引擎，看到${F.antiTank}立刻標記交給隊友處理；最搭${topPicks}。`;
+      } else if (axes.chaff >= 8.5 && axes.medium >= 8.5 && !hasMobilityPack) {
+        squadPairing = `分工建議：你專責正面清潮與中甲火力壓制，交給${topPicks}幫補上防線漏洞與重甲收頭最順暢。`;
       } else if (axes.mobilityEscape >= 7.8) {
-        squadPairing = `分工建議：你負責高機動繞點與精準側襲，交給 ${topPicks} 穩住正面戰線就能把雙邊優勢拉滿。`;
+        squadPairing = `分工建議：你負責高機動繞點與精準側襲，交給${topPicks}穩住正面戰線就能把雙邊優勢拉滿。`;
       } else {
-        squadPairing = `協作建議：最搭 ${topPicks}，把缺口補齊後就能無顧忌放大你的主力長板。`;
+        squadPairing = `協作建議：最搭${topPicks}，把缺口補齊後就能無顧忌放大你的主力長板。`;
       }
     } else if (gaps.length === 0 && !demolitionMissing) {
       // 0-gap builds also get a crisp squad division-of-labor identity
