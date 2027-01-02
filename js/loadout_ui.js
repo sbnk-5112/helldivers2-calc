@@ -20,6 +20,13 @@
     }
   };
 
+  const PRESET_LABELS = {
+    guerrilla: '範本：輕甲游擊拆巢',
+    tank_flame: '範本：重甲火噴坦控',
+    bot_at: '範本：反坦萬金油',
+    illum_ship: '範本：光能破盾拆船'
+  };
+
   const PRESETS = {
     guerrilla: {
       faction: 'terminids',
@@ -77,6 +84,9 @@
     simProfile: 'A',
     showRef: true,
     overlayItemKey: null,
+    compareB: '',
+    compareC: '',
+    snapshotB: null,
     loadout: {
       primaryId: 'ar_23p_liberator_penetrator',
       secondaryId: 'gp_31_grenade_pistol',
@@ -213,9 +223,76 @@
   }
 
   /**
-   * Render native SVG 8-axis Octagon Radar Chart
+   * Resolve a compare selector key (saved:<name>, preset:<key>, or snap:b) into { label, loadout }
    */
-  function renderRadarSvg(axesObj, refObj, overlayItem) {
+  function resolveCompareSlot(slotKey) {
+    if (!slotKey) return null;
+    if (slotKey === 'snap:b' && state.snapshotB) {
+      return { label: state.snapshotB.name || '現況快照', loadout: state.snapshotB.loadout };
+    }
+    if (slotKey.startsWith('preset:')) {
+      const pk = slotKey.slice(7);
+      const p = PRESETS[pk];
+      if (!p) return null;
+      return {
+        label: PRESET_LABELS[pk] || pk,
+        loadout: {
+          primaryId: p.primaryId,
+          secondaryId: p.secondaryId,
+          throwableId: p.throwableId,
+          armorWeightId: p.armorWeightId,
+          armorPassiveId: p.armorPassiveId,
+          stratagemIds: p.stratagemIds.slice()
+        }
+      };
+    }
+    if (slotKey.startsWith('saved:')) {
+      const sName = slotKey.slice(6);
+      const found = getSavedLoadouts().find(x => x.name === sName);
+      if (!found) return null;
+      return { label: found.name, loadout: found.loadout || found };
+    }
+    return null;
+  }
+
+  function populateCompareSelectors() {
+    const saved = getSavedLoadouts();
+    const buildOpts = (allowSnap) => {
+      let html = `<option value="">（不疊加對比）</option>`;
+      if (allowSnap && state.snapshotB) {
+        html += `<option value="snap:b">📸 ${escapeHtml(state.snapshotB.name)}</option>`;
+      }
+      if (saved.length > 0) {
+        html += `<optgroup label="已儲存自訂配裝">${saved.map(it =>
+          `<option value="saved:${escapeHtml(it.name)}">[${FACTION_SHORT[it.faction] || '全'}] ${escapeHtml(it.name)}</option>`
+        ).join('')}</optgroup>`;
+      }
+      html += `<optgroup label="內建快速範本">${Object.keys(PRESETS).map(pk =>
+        `<option value="preset:${pk}">${escapeHtml(PRESET_LABELS[pk] || pk)}</option>`
+      ).join('')}</optgroup>`;
+      return html;
+    };
+
+    const selB = document.getElementById('m3-cmp-b');
+    const selC = document.getElementById('m3-cmp-c');
+    if (selB) {
+      selB.innerHTML = buildOpts(true);
+      if (!Array.from(selB.options).some(o => o.value === state.compareB)) state.compareB = '';
+      selB.value = state.compareB;
+    }
+    if (selC) {
+      selC.innerHTML = buildOpts(false);
+      if (!Array.from(selC.options).some(o => o.value === state.compareC)) state.compareC = '';
+      selC.value = state.compareC;
+    }
+    const clrBtn = document.getElementById('m3-cmp-clear');
+    if (clrBtn) clrBtn.classList.toggle('hidden', !state.compareB && !state.compareC);
+  }
+
+  /**
+   * Render native SVG 8-axis Octagon Radar Chart (supports 2-3 loadout overlay comparison)
+   */
+  function renderRadarSvg(axesObj, refObj, overlayItem, compareSeries) {
     const axes = HD2Rating.AXES;
     const n = axes.length;
     const cx = 210;
@@ -255,19 +332,33 @@
       refSvg = `<polygon points="${polyPoints(rVals)}" fill="rgba(148,163,184,0.08)" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4" />`;
     }
 
+    // Compare loadout polygons (B = cyan, C = purple)
+    const cmpList = Array.isArray(compareSeries) ? compareSeries : [];
+    const cmpPolysSvg = cmpList.map(cs => {
+      const vals = axes.map(a => cs.axes[a.id] || 0);
+      const dots = vals.map((v, i) => {
+        const [x, y] = pt(i, v);
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${cs.stroke}" stroke="#0b0e14" stroke-width="1.2" />`;
+      }).join('');
+      return `<polygon points="${polyPoints(vals)}" fill="${cs.fill}" stroke="${cs.stroke}" stroke-width="2.1" stroke-linejoin="round" />${dots}`;
+    }).join('');
+
     // Current loadout polygon
     const curVals = axes.map(a => axesObj[a.id] || 0);
-    const curPoly = `<polygon points="${polyPoints(curVals)}" fill="rgba(245,197,24,0.22)" stroke="#f5c518" stroke-width="2.4" stroke-linejoin="round" />`;
+    const curPoly = `<polygon points="${polyPoints(curVals)}" fill="rgba(245,197,24,0.20)" stroke="#f5c518" stroke-width="2.5" stroke-linejoin="round" />`;
     const curDots = curVals.map((v, i) => {
       const [x, y] = pt(i, v);
       return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#f5c518" stroke="#0b0e14" stroke-width="1.5" />`;
     }).join('');
 
-    // Optional single-item overlay polygon
+    // Optional single-item overlay polygon (switches to emerald dashed when compare B/C is active to avoid color clash)
     let overlaySvg = '';
+    const hasCmp = cmpList.length > 0;
+    const ovStroke = hasCmp ? '#34d399' : '#38bdf8';
+    const ovFill = hasCmp ? 'rgba(52,211,153,0.18)' : 'rgba(56,189,248,0.22)';
     if (overlayItem) {
       const oVals = axes.map(a => Math.max(0, overlayItem.scores[a.id] || 0));
-      overlaySvg = `<polygon points="${polyPoints(oVals)}" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />`;
+      overlaySvg = `<polygon points="${polyPoints(oVals)}" fill="${ovFill}" stroke="${ovStroke}" stroke-width="2" ${hasCmp ? 'stroke-dasharray="4 3"' : ''} stroke-linejoin="round" />`;
     }
 
     // Axis labels + exact score numbers
@@ -293,6 +384,7 @@
         ${spokes}
         ${ringLabels}
         ${refSvg}
+        ${cmpPolysSvg}
         ${curPoly}
         ${overlaySvg}
         ${curDots}
@@ -301,13 +393,81 @@
     `;
 
     const legendItems = [`<span><i class="leg-dot leg-gold"></i>目前配裝</span>`];
+    cmpList.forEach(cs => {
+      legendItems.push(`<span><i class="leg-dot" style="background:${cs.stroke};"></i>${escapeHtml(cs.tag)}：${escapeHtml(cs.label)}</span>`);
+    });
     if (state.showRef && refObj) {
       legendItems.push(`<span><i class="leg-dot leg-ref"></i>${refObj.label}</span>`);
     }
     if (overlayItem) {
-      legendItems.push(`<span><i class="leg-dot leg-cyan"></i>單件疊加：${overlayItem.name_zh}</span>`);
+      legendItems.push(`<span><i class="leg-dot" style="background:${ovStroke};"></i>單件疊加：${escapeHtml(overlayItem.name_zh)}</span>`);
     }
     document.getElementById('m3-radar-legend').innerHTML = legendItems.join('');
+  }
+
+  function renderCompareTable(curAxes, compareSeries) {
+    const wrap = document.getElementById('m3-cmp-table-wrap');
+    if (!wrap) return;
+    if (!compareSeries || compareSeries.length === 0) {
+      wrap.classList.add('hidden');
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.classList.remove('hidden');
+
+    const axes = HD2Rating.AXES;
+    const fmtDelta = (v, base) => {
+      const diff = Number((v - base).toFixed(1));
+      if (Math.abs(diff) < 0.05) return '<span class="m3-delta flat">±0</span>';
+      return diff > 0
+        ? `<span class="m3-delta pos">+${diff.toFixed(1)}</span>`
+        : `<span class="m3-delta neg">${diff.toFixed(1)}</span>`;
+    };
+
+    const headCols = compareSeries.map(cs =>
+      `<th><span style="color:${cs.stroke};">${escapeHtml(cs.tag)}</span> ${escapeHtml(cs.label)}</th>`
+    ).join('');
+
+    const rowsHtml = axes.map(a => {
+      const curV = curAxes[a.id] || 0;
+      const allVals = [curV, ...compareSeries.map(cs => cs.axes[a.id] || 0)];
+      const maxV = Math.max(...allVals);
+      const minV = Math.min(...allVals);
+      const hasSpread = (maxV - minV) >= 0.05;
+      const curBest = hasSpread && Math.abs(curV - maxV) < 0.05;
+
+      const cmpCells = compareSeries.map(cs => {
+        const v = cs.axes[a.id] || 0;
+        const isBest = hasSpread && Math.abs(v - maxV) < 0.05;
+        return `<td class="${isBest ? 'cell-best' : ''}"><strong>${v.toFixed(1)}</strong> ${fmtDelta(v, curV)}</td>`;
+      }).join('');
+
+      return `
+        <tr>
+          <td><strong>${a.label}</strong></td>
+          <td class="${curBest ? 'cell-best' : ''}"><strong>${curV.toFixed(1)}</strong></td>
+          ${cmpCells}
+          <td class="m3-team-max">${maxV.toFixed(1)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    wrap.innerHTML = `
+      <div class="m3-cmp-title">📊 八維橫向差值對照（統一以目前陣營／槍法／艦船基準重算）</div>
+      <div class="table-wrap">
+        <table class="data-table m3-cmp-table">
+          <thead>
+            <tr>
+              <th>維度</th>
+              <th><span style="color:#f5c518;">●</span> 目前配裝</th>
+              ${headCols}
+              <th title="若作為小隊隊友共同出擊時，各維度最高覆蓋值">小隊峰值</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
   }
 
   function scoreCellHtml(v) {
@@ -538,12 +698,33 @@
     if (!DATASETS || !window.HD2Rating) return;
     updateSlotPreviews();
 
-    const ev = HD2Rating.evaluateLoadout(state.loadout, DATASETS, {
+    const evalCfg = {
       faction: state.faction,
       aimPreset: state.aimPreset,
       shipUpgrades: state.shipUpgrades,
       simProfile: state.simProfile
-    });
+    };
+    const ev = HD2Rating.evaluateLoadout(state.loadout, DATASETS, evalCfg);
+
+    const compareSeries = [];
+    const slotDefs = [
+      { key: state.compareB, tag: '對比 B', stroke: '#38bdf8', fill: 'rgba(56,189,248,0.16)' },
+      { key: state.compareC, tag: '對比 C', stroke: '#a78bfa', fill: 'rgba(167,139,250,0.16)' }
+    ];
+    for (const sd of slotDefs) {
+      const resolved = resolveCompareSlot(sd.key);
+      if (!resolved) continue;
+      const cmpEv = HD2Rating.evaluateLoadout(resolved.loadout, DATASETS, evalCfg);
+      compareSeries.push({
+        tag: sd.tag,
+        label: resolved.label,
+        stroke: sd.stroke,
+        fill: sd.fill,
+        axes: cmpEv.axes
+      });
+    }
+    const clrBtn = document.getElementById('m3-cmp-clear');
+    if (clrBtn) clrBtn.classList.toggle('hidden', compareSeries.length === 0);
 
     const simNote = document.getElementById('m3-sim-note');
     if (simNote) {
@@ -569,7 +750,8 @@
     }
 
     const refObj = (HD2Rating.FACTION_REF_PROFILES && HD2Rating.FACTION_REF_PROFILES[state.faction]) || FACTION_REF_PROFILES[state.faction];
-    renderRadarSvg(ev.axes, refObj, overlayItem);
+    renderRadarSvg(ev.axes, refObj, overlayItem, compareSeries);
+    renderCompareTable(ev.axes, compareSeries);
     renderSummary(ev);
     renderBreakdownTable(ev);
     renderCatalogExplorer();
@@ -650,6 +832,7 @@
     const wrap = document.getElementById('m3-saved-list');
     if (!wrap) return;
     const list = getSavedLoadouts();
+    populateCompareSelectors();
     if (!list.length) {
       wrap.innerHTML = `<span class="m3-saved-empty">尚無已儲存配裝（命名後按「💾 儲存配裝」即可一鍵保存，或按「🔗 複製分享連結」跨裝置傳給手機／隊友）</span>`;
       return;
@@ -681,6 +864,7 @@
         const removed = arr.splice(Number(btn.dataset.delIdx), 1)[0];
         setSavedLoadouts(arr);
         renderSavedLoadouts();
+        renderMode3();
         if (removed) showToast(`已刪除「${removed.name}」`, true);
       });
     });
@@ -769,6 +953,52 @@
       state.showRef = e.target.checked;
       renderMode3();
     });
+    const cmpBSel = document.getElementById('m3-cmp-b');
+    if (cmpBSel) {
+      cmpBSel.addEventListener('change', e => {
+        state.compareB = e.target.value;
+        renderMode3();
+      });
+    }
+    const cmpCSel = document.getElementById('m3-cmp-c');
+    if (cmpCSel) {
+      cmpCSel.addEventListener('change', e => {
+        state.compareC = e.target.value;
+        renderMode3();
+      });
+    }
+    const snapBBtn = document.getElementById('m3-cmp-snap-b');
+    if (snapBBtn) {
+      snapBBtn.addEventListener('click', () => {
+        const wMap = new Map(DATASETS.weaponsData.weapons.map(w => [w.id, w]));
+        const pri = wMap.get(state.loadout.primaryId);
+        const shortPri = pri ? pri.name_zh.split(' ')[0] : '快照';
+        state.snapshotB = {
+          name: `現況快照（${shortPri}）`,
+          loadout: {
+            primaryId: state.loadout.primaryId,
+            secondaryId: state.loadout.secondaryId,
+            throwableId: state.loadout.throwableId,
+            armorWeightId: state.loadout.armorWeightId,
+            armorPassiveId: state.loadout.armorPassiveId,
+            stratagemIds: state.loadout.stratagemIds.slice()
+          }
+        };
+        state.compareB = 'snap:b';
+        populateCompareSelectors();
+        renderMode3();
+        showToast('已將目前配裝鎖定至「對比 B」，現在修改裝備即可即時看差異！');
+      });
+    }
+    const cmpClearBtn = document.getElementById('m3-cmp-clear');
+    if (cmpClearBtn) {
+      cmpClearBtn.addEventListener('click', () => {
+        state.compareB = '';
+        state.compareC = '';
+        populateCompareSelectors();
+        renderMode3();
+      });
+    }
     document.getElementById('m3-primary').addEventListener('change', e => {
       state.loadout.primaryId = e.target.value;
       state.overlayItemKey = null;

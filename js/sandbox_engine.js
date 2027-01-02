@@ -231,7 +231,7 @@
   /**
    * 建構各攻擊動作列（隊友／切槍步驟）之狀態
    */
-  function createActorState(action, idx, weapon, targetState, superiorPacking) {
+  function createActorState(action, idx, weapon, targetState, superiorPacking, phaseMeta) {
     const proj = weapon.projectile;
     const isContinuous = proj.damage_type === 'Beam' || proj.damage_type === 'Spray';
     const ammo = getWeaponAmmoSetup(weapon, superiorPacking);
@@ -246,8 +246,12 @@
       ? action.targetPartId
       : (targetState.uniqueParts[0] ? targetState.uniqueParts[0].id : 'main');
 
+    const pm = phaseMeta || { phaseIdx: 0, phaseName: '階段 1' };
+
     return {
       idx,
+      phaseIdx: pm.phaseIdx,
+      phaseName: pm.phaseName,
       label: action.label && action.label.trim() ? action.label.trim() : `動作 #${idx + 1}`,
       weapon,
       initialTargetPartId: validPartId,
@@ -320,34 +324,42 @@
   }
 
   /**
-   * 判斷是否還有任一其他未結束動作有可能擊破鎖定目標所需之外甲
+   * 判斷指定階段內是否還有其他未結束動作有可能擊破鎖定目標所需之外甲
    */
-  function checkUnlockReachable(partState, actors, targetState, chains, excludeActorIdx) {
+  function checkUnlockReachable(partState, phaseActors, targetState, chains, excludeActorIdx) {
     if (!partState.locked) return true;
-    for (let i = 0; i < actors.length; i++) {
-      if (i === excludeActorIdx) continue;
-      const a = actors[i];
+    for (let i = 0; i < phaseActors.length; i++) {
+      const a = phaseActors[i];
+      if (a.idx === excludeActorIdx) continue;
       if (a.status === 'done') continue;
       if (partState.lockedBy.includes(a.targetPartId)) return true;
-      // 若對方攻擊的是更外層且一路連鎖可解鎖目標外甲（保守檢查一層）
       const chainCfg = chains.chainInfoMap[a.targetPartId];
       if (chainCfg && partState.lockedBy.includes(chainCfg.nextPartId)) return true;
     }
     return false;
   }
 
+  function formatPhaseConditionZh(phase, targetState) {
+    const cond = phase.endCondition || 'all_done';
+    if (cond === 'part_broken') {
+      const ps = targetState.partsState[phase.endPartId];
+      return `部位「${ps ? ps.nameZh : (phase.endPartId || '未指定')}」擊破即轉場`;
+    }
+    if (cond === 'any_armor_unlock') return '任一外甲破甲解鎖即轉場';
+    if (cond === 'duration') return `持續 ${Number(phase.durationS || 3).toFixed(1)}s 即轉場`;
+    return '全部動作完成';
+  }
+
   /**
-   * 執行實戰集火／破甲沙盒模擬
-   * @param {Object} enemy - 敵人資料物件
-   * @param {Array} actions - 2～4 條攻擊動作設定
-   * @param {Object} weaponsById - id -> weapon 對照表（或陣列）
-   * @param {Object} armorChains - data/armor_chains.json 內容
-   * @param {Object} globalOptions - { mode, switchDelayS, superiorPacking, maxSimTimeS, maxShotEvents }
+   * 核心多階段混合戰術沙盒模擬（不設階段與動作上限）
+   * - 每個 Phase 內的 actions 同時並行集火
+   * - Phase 與 Phase 之間依 endCondition 條件順序接力，保留敵人本體／各部位殘血與持續 DoT
    */
-  function simulateSandbox(enemy, actions, weaponsById, armorChains, globalOptions) {
+  function simulatePhasedSandbox(enemy, phases, weaponsById, armorChains, globalOptions) {
     const opts = globalOptions || {};
-    const mode = opts.mode === 'simultaneous' ? 'simultaneous' : 'sequential';
-    const switchDelayS = Math.max(0, Number(opts.switchDelayS ?? 0.6));
+    const mode = opts._legacyMode || 'phased';
+    const legacySwitchDelayS = Math.max(0, Number(opts.switchDelayS ?? 0.6));
+    const onlyDelayIfPrevFired = Boolean(opts._onlyDelayIfPrevFired);
     const superiorPacking = Boolean(opts.superiorPacking);
     const maxSimTimeS = Math.max(1, Number(opts.maxSimTimeS ?? DEFAULT_MAX_SIM_TIME_S));
     const maxShotEvents = Math.max(50, Number(opts.maxShotEvents ?? DEFAULT_MAX_SHOT_EVENTS));
@@ -361,23 +373,57 @@
 
     const chains = getArmorChainsForEnemy(enemy, armorChains);
     const targetState = createTargetState(enemy, chains);
-    const validActions = (actions || []).slice(0, 4);
-    const actors = validActions.map((act, idx) => {
-      const w = lookupWeapon(act.weaponId);
-      if (!w) {
-        throw new Error(`找不到武器資料：${act.weaponId}`);
-      }
-      return createActorState(act, idx, w, targetState, superiorPacking);
+
+    const normalizedPhases = (Array.isArray(phases) ? phases : []).map((ph, pIdx) => {
+      const pName = (ph && ph.name && ph.name.trim()) ? ph.name.trim() : `階段 ${pIdx + 1}`;
+      const cond = (ph && ['all_done', 'part_broken', 'any_armor_unlock', 'duration'].includes(ph.endCondition))
+        ? ph.endCondition
+        : 'all_done';
+      const delay = pIdx === 0 ? 0 : Math.max(0, Number((ph && ph.transitionDelayS) ?? 0));
+      const dur = Math.max(0.1, Number((ph && ph.durationS) ?? 3));
+      return {
+        phaseIdx: pIdx,
+        name: pName,
+        endCondition: cond,
+        endPartId: (ph && ph.endPartId) || '',
+        durationS: dur,
+        transitionDelayS: delay,
+        rawActions: Array.isArray(ph && ph.actions) ? ph.actions : []
+      };
+    });
+
+    const actors = [];
+    const phaseActorLists = [];
+    normalizedPhases.forEach(ph => {
+      const list = [];
+      ph.rawActions.forEach(act => {
+        const w = lookupWeapon(act.weaponId);
+        if (!w) {
+          throw new Error(`找不到武器資料：${act.weaponId}`);
+        }
+        const a = createActorState(act, actors.length, w, targetState, superiorPacking, {
+          phaseIdx: ph.phaseIdx,
+          phaseName: ph.name
+        });
+        actors.push(a);
+        list.push(a);
+      });
+      phaseActorLists.push(list);
     });
 
     const events = [];
+    const phaseSummaries = [];
     let currentTime = 0;
     let shotEventCount = 0;
+    let activePhaseIdx = 0;
+    let activePhaseActors = [];
+    let unlockCountThisPhase = 0;
 
     function pushEvent(type, text, extra) {
       const ev = Object.assign({
         t: round2(currentTime),
         type,
+        phaseIdx: activePhaseIdx,
         isKey: type !== 'shot',
         text
       }, extra || {});
@@ -418,10 +464,6 @@
       });
     }
 
-    /**
-     * 在時間區間 [currentTime, targetTime] 內推進所有作用中的 DoT（燃燒／毒氣）
-     * 若期間擊殺目標，將 currentTime 精準停在擊殺瞬間並回傳 true
-     */
     function advanceDotsTo(targetTime) {
       if (targetState.killed || targetTime <= currentTime + EPS) {
         if (!targetState.killed && targetTime > currentTime) {
@@ -508,9 +550,6 @@
       return targetState.killed;
     }
 
-    /**
-     * 解鎖由剛擊破外甲所保護的內層部位，並喚醒正在等待解鎖的隊友
-     */
     function processUnlocks(brokenOuterState, killerActor) {
       const list = chains.unlockMap[brokenOuterState.id];
       if (!list || list.length === 0) return;
@@ -522,30 +561,29 @@
           innerState.locked = false;
           innerState.unlockedAt = round2(currentTime);
           innerState.unlockedBy = brokenOuterState.id;
+          unlockCountThisPhase++;
           pushEvent('armor_unlock', `🔓 外甲「${brokenOuterState.nameZh}」擊破，解鎖「${innerState.nameZh}」（AV${innerState.av}｜有效 ${innerState.maxHp} HP）`, {
             actorIdx: killerActor.idx,
             outerPartId: brokenOuterState.id,
             innerPartId: innerState.id
           });
         }
-        // 在同時集火模式下，立即喚醒等待此內層部位的隊友
-        if (mode === 'simultaneous') {
-          actors.forEach(other => {
-            if (other.status === 'waiting_unlock' && other.targetPartId === innerState.id && !targetState.killed) {
-              other.status = 'ready';
-              other.pendingAction = 'shot';
-              other.waitingLogEmitted = false;
-              const startDelay = other.isContinuous
-                ? (other.firstCharge + other.shotInterval)
-                : (other.isPerShotCharge ? other.weapon.charge_time_s : other.firstCharge);
-              other.nextTime = currentTime + startDelay;
-              pushEvent('wake_unlock', `⚡ ${other.label} 目標「${innerState.nameZh}」已解鎖，立即開始開火！`, {
-                actorIdx: other.idx,
-                partId: innerState.id
-              });
-            }
-          });
-        }
+        // 喚醒同一階段中正在等待此內層部位解鎖的隊友
+        activePhaseActors.forEach(other => {
+          if (other.status === 'waiting_unlock' && other.targetPartId === innerState.id && !targetState.killed) {
+            other.status = 'ready';
+            other.pendingAction = 'shot';
+            other.waitingLogEmitted = false;
+            const startDelay = other.isContinuous
+              ? (other.firstCharge + other.shotInterval)
+              : (other.isPerShotCharge ? other.weapon.charge_time_s : other.firstCharge);
+            other.nextTime = currentTime + startDelay;
+            pushEvent('wake_unlock', `⚡ ${other.label} 目標「${innerState.nameZh}」已解鎖，立即開始開火！`, {
+              actorIdx: other.idx,
+              partId: innerState.id
+            });
+          }
+        });
       });
     }
 
@@ -711,7 +749,6 @@
         return;
       }
 
-      // 若原目標已被隊友打爆
       if (!ps.isMainPool && ps.broken) {
         if (actor.stopOn === 'break') {
           actor.status = 'done';
@@ -743,7 +780,6 @@
       const shot = HD2Calc.computeShotBreakdown(actor.weapon, enemy, activePartState.part, getActorShotOptions(actor));
       const dotEffectiveDps = (shot.dot && shot.dot.effectiveDps > 0) ? shot.dot.effectiveDps : 0;
 
-      // 超出射程檢查
       if (shot.falloff.outOfRange) {
         actor.status = 'done';
         actor.pendingAction = null;
@@ -756,7 +792,6 @@
         return;
       }
 
-      // 消耗 1 發（含試射跳彈檢查）
       shotEventCount++;
       actor.shotsFired++;
       if (actor.ammoModel !== 'infinite') {
@@ -793,7 +828,6 @@
         return;
       }
 
-      // 施加燃燒／毒氣 DoT
       if (dotEffectiveDps > 0) {
         const dt = shot.dot.type;
         const existing = targetState.activeDots[dt];
@@ -814,7 +848,6 @@
         };
       }
 
-      // 結算傷害
       let partDmgApplied = 0;
       let mainDmgApplied = 0;
 
@@ -840,7 +873,6 @@
           return;
         }
       } else {
-        // 部位直擊／爆炸／破片
         if (!activePartState.broken && shot.totalPartDamagePerShot > 0) {
           const prevPart = activePartState.hp;
           activePartState.hp -= shot.totalPartDamagePerShot;
@@ -852,7 +884,6 @@
           actor.stats.rawTotalDmg += shot.explosionToMainPerShot;
         }
 
-        // 傳導至本體（嚴格遵守 dmg_cap_main 上限）
         let transferred = shot.ballisticToMainPerShot;
         if (activePartState.dmgCapMain) {
           transferred = Math.min(transferred, activePartState.remainingMainTransferCap);
@@ -876,7 +907,6 @@
           mainDmg: round1(totalToMain)
         });
 
-        // 檢查部位擊破
         let justBrokeWholePart = false;
         if (!activePartState.broken && activePartState.hp <= EPS) {
           activePartState.brokenCount++;
@@ -887,7 +917,6 @@
           });
 
           if (activePartState.fatal && activePartState.brokenCount < activePartState.fatalCount) {
-            // 多重致死部位（如 vox_engine 雙主砲）：無跨肢溢出，重置下一側滿血與傳導上限
             activePartState.hp = activePartState.maxHp;
             activePartState.remainingMainTransferCap = activePartState.damageCapMax;
             pushEvent('part_multi_progress', `💥 ${actor.label} 擊破「${activePartState.nameZh}」第 ${activePartState.brokenCount}/${activePartState.fatalCount} 個（不跨肢溢出，剩餘 ${activePartState.fatalCount - activePartState.brokenCount} 個）`, {
@@ -905,7 +934,6 @@
               partId: activePartState.id
             });
 
-            // 外甲爆裂立即解鎖內層部位
             processUnlocks(activePartState, actor);
 
             if (activePartState.fatal) {
@@ -935,13 +963,11 @@
           }
         }
 
-        // 檢查本體血量歸零
         if (targetState.mainHp <= EPS) {
           setMainDead(actor.idx, activePartState.id, activePartState.nameZh, false);
           return;
         }
 
-        // 停止條件檢查（指定發數／打到破甲停止／破甲後自動接續內層）
         if (actor.stopOn === 'shots' && actor.shotsFired >= actor.shotLimit) {
           actor.status = 'done';
           actor.pendingAction = null;
@@ -959,7 +985,7 @@
             actor.pendingAction = null;
             actor.nextTime = Infinity;
             actor.endReason = 'target_broken';
-            pushEvent('actor_done', `✅ ${actor.label} 完成破甲任務「${activePartState.nameZh}」，交棒下一步`, {
+            pushEvent('actor_done', `✅ ${actor.label} 完成破甲任務「${activePartState.nameZh}」，停止輸出`, {
               actorIdx: actor.idx,
               partId: activePartState.id
             });
@@ -977,8 +1003,6 @@
             }
           }
         }
-
-        // 若為指定發數且打的是本體（已在上面處理 non-main；此處額外防漏）
       }
 
       if (activePartState.isMainPool && actor.stopOn === 'shots' && actor.shotsFired >= actor.shotLimit) {
@@ -995,138 +1019,237 @@
       scheduleNextAfterShot(actor);
     }
 
-    // ==================== 主迴圈執行 ====================
-    if (mode === 'sequential') {
-      let prevFired = false;
-      for (let i = 0; i < actors.length; i++) {
-        if (targetState.killed) {
-          actors[i].status = 'done';
-          actors[i].endReason = 'target_already_dead';
-          continue;
-        }
-        const actor = actors[i];
-        if (prevFired && switchDelayS > 0) {
-          const nextStart = currentTime + switchDelayS;
-          pushEvent('switch_actor', `🔁 切槍／接力延遲 ${switchDelayS.toFixed(2)}s → 切換至 ${actor.label}（${actor.weapon.name_zh}）`, {
-            actorIdx: actor.idx,
-            delayS: switchDelayS
-          });
-          if (advanceDotsTo(nextStart)) {
-            actor.status = 'done';
-            actor.endReason = 'target_already_dead';
-            continue;
-          }
-        } else {
-          pushEvent('actor_start', `▶ ${actor.label}（${actor.weapon.name_zh}）開始攻擊「${(targetState.partsState[actor.targetPartId] || {}).nameZh || actor.targetPartId}」`, {
-            actorIdx: actor.idx
-          });
-        }
-
-        prepareActorStart(actor);
-        if (actor.status === 'waiting_unlock') {
-          actor.status = 'done';
-          actor.endReason = 'waiting_unlock_deadlock';
-          continue;
-        }
-
-        while (actor.status !== 'done' && !targetState.killed && shotEventCount < maxShotEvents) {
-          if (actor.nextTime > maxSimTimeS) {
-            advanceDotsTo(maxSimTimeS);
-            actor.status = 'done';
-            actor.endReason = 'max_time';
-            pushEvent('max_time', `⏱ 達到模擬時間上限 ${maxSimTimeS}s，停止模擬`, { actorIdx: actor.idx });
-            break;
-          }
-          if (advanceDotsTo(actor.nextTime)) break;
-          if (actor.pendingAction === 'reload_done') {
-            finishReload(actor);
-          } else if (actor.pendingAction === 'shot') {
-            fireActorShot(actor);
-          } else {
-            break;
-          }
-        }
-
-        prevFired = actor.shotsFired > 0;
+    function isPhaseConditionMet(ph) {
+      if (ph.endCondition === 'part_broken' && ph.endPartId) {
+        const ps = targetState.partsState[ph.endPartId];
+        return Boolean(ps && ps.broken);
       }
-
-      // 所有依序動作結束後，若仍有燃燒／毒氣 DoT 尚未跳完且目標未死，讓餘燼跳完
-      if (!targetState.killed && Object.keys(targetState.activeDots).length > 0) {
-        advanceDotsTo(Math.min(maxSimTimeS, currentTime + DEFAULT_DOT_DURATION_S + 0.1));
+      if (ph.endCondition === 'any_armor_unlock') {
+        return unlockCountThisPhase > 0;
       }
-    } else {
-      // 同時集火（多人聯合攻擊，事件驅動時間軸）
-      actors.forEach(a => {
-        pushEvent('actor_start', `▶ ${a.label}（${a.weapon.name_zh}）瞄準「${(targetState.partsState[a.targetPartId] || {}).nameZh || a.targetPartId}」（${a.distance}m）`, {
-          actorIdx: a.idx
+      return false;
+    }
+
+    // ==================== 多階段主迴圈 ====================
+    let prevPhaseFired = false;
+    for (let pIdx = 0; pIdx < normalizedPhases.length; pIdx++) {
+      const ph = normalizedPhases[pIdx];
+      const pActors = phaseActorLists[pIdx];
+      activePhaseIdx = pIdx;
+      activePhaseActors = pActors;
+      unlockCountThisPhase = 0;
+
+      if (targetState.killed) {
+        pActors.forEach(a => {
+          a.status = 'done';
+          a.endReason = 'target_already_dead';
         });
-        prepareActorStart(a);
-      });
+        phaseSummaries.push({
+          phaseIdx: pIdx,
+          name: ph.name,
+          startTimeS: round2(currentTime),
+          endTimeS: round2(currentTime),
+          durationS: 0,
+          transitionDelayS: 0,
+          endCondition: ph.endCondition,
+          endReason: 'skipped_already_dead',
+          killedInPhase: false,
+          mainHpAfter: 0,
+          actorIndices: pActors.map(a => a.idx)
+        });
+        continue;
+      }
 
-      while (!targetState.killed && shotEventCount < maxShotEvents) {
-        let minTime = Infinity;
-        for (let i = 0; i < actors.length; i++) {
-          const a = actors[i];
-          if ((a.status === 'ready' || a.status === 'reloading') && a.nextTime < minTime) {
-            minTime = a.nextTime;
-          }
+      // 階段間轉場延遲（保留並結算期間 DoT）
+      const applyDelay = pIdx > 0 && ph.transitionDelayS > 0 && (!onlyDelayIfPrevFired || prevPhaseFired);
+      const actualDelay = applyDelay ? ph.transitionDelayS : 0;
+      if (actualDelay > 0) {
+        const nextStart = Math.min(maxSimTimeS, currentTime + actualDelay);
+        pushEvent('phase_transition', `⏭ 轉場延遲 ${actualDelay.toFixed(2)}s → 準備進入【${ph.name}】`, {
+          delayS: actualDelay
+        });
+        if (advanceDotsTo(nextStart)) {
+          pActors.forEach(a => {
+            a.status = 'done';
+            a.endReason = 'target_already_dead';
+          });
+          phaseSummaries.push({
+            phaseIdx: pIdx,
+            name: ph.name,
+            startTimeS: round2(currentTime),
+            endTimeS: round2(currentTime),
+            durationS: 0,
+            transitionDelayS: actualDelay,
+            endCondition: ph.endCondition,
+            endReason: 'killed_during_transition',
+            killedInPhase: false,
+            mainHpAfter: 0,
+            actorIndices: pActors.map(a => a.idx)
+          });
+          continue;
         }
+      }
 
-        if (!Number.isFinite(minTime)) {
-          // 沒有任何可執行射擊／換彈動作；先讓剩餘 DoT 跳完
-          if (Object.keys(targetState.activeDots).length > 0) {
-            if (advanceDotsTo(Math.min(maxSimTimeS, currentTime + DEFAULT_DOT_DURATION_S + 0.1))) {
-              break;
+      const phaseStart = currentTime;
+      const phaseTimeLimit = ph.endCondition === 'duration' ? (phaseStart + ph.durationS) : Infinity;
+      let phaseEndReason = 'all_done';
+
+      if (normalizedPhases.length > 1 || mode === 'phased') {
+        pushEvent('phase_start', `🚩 開始【${ph.name}】（${pActors.length} 條動作並行｜${formatPhaseConditionZh(ph, targetState)}）`, {
+          phaseName: ph.name
+        });
+      }
+
+      if (isPhaseConditionMet(ph)) {
+        pActors.forEach(a => {
+          a.status = 'done';
+          a.endReason = 'phase_condition_met';
+        });
+        phaseEndReason = ph.endCondition;
+        pushEvent('phase_end', `✅ 【${ph.name}】結束條件已提前達成，直接轉入下一階段`, { phaseName: ph.name });
+      } else {
+        pActors.forEach(a => {
+          pushEvent('actor_start', `▶ ${a.label}（${a.weapon.name_zh}）瞄準「${(targetState.partsState[a.targetPartId] || {}).nameZh || a.targetPartId}」（${a.distance}m）`, {
+            actorIdx: a.idx
+          });
+          prepareActorStart(a);
+        });
+
+        while (!targetState.killed && shotEventCount < maxShotEvents) {
+          if (isPhaseConditionMet(ph)) {
+            phaseEndReason = ph.endCondition;
+            break;
+          }
+
+          let minTime = Infinity;
+          for (let i = 0; i < pActors.length; i++) {
+            const a = pActors[i];
+            if ((a.status === 'ready' || a.status === 'reloading') && a.nextTime < minTime) {
+              minTime = a.nextTime;
             }
           }
-          // 檢查是否仍有卡在等待破甲解鎖的隊友
-          let anyDeadlocked = false;
-          actors.forEach(a => {
-            if (a.status === 'waiting_unlock') {
-              const ps = targetState.partsState[a.targetPartId];
-              if (!checkUnlockReachable(ps, actors, targetState, chains, a.idx)) {
+
+          // 若設有時間上限且已達上限
+          if (ph.endCondition === 'duration' && minTime > phaseTimeLimit) {
+            const clampedEnd = Math.min(maxSimTimeS, phaseTimeLimit);
+            advanceDotsTo(clampedEnd);
+            phaseEndReason = targetState.killed ? 'killed' : 'duration';
+            break;
+          }
+
+          if (!Number.isFinite(minTime)) {
+            // 檢查本階段內是否卡鎖死
+            pActors.forEach(a => {
+              if (a.status === 'waiting_unlock') {
+                const ps = targetState.partsState[a.targetPartId];
+                if (!checkUnlockReachable(ps, pActors, targetState, chains, a.idx)) {
+                  a.status = 'done';
+                  a.endReason = 'waiting_unlock_deadlock';
+                  const blockerNames = ps.lockedBy.map(oid => targetState.partsState[oid] ? targetState.partsState[oid].nameZh : oid).join('／');
+                  pushEvent('unlock_deadlock', `⛔ ${a.label} 無法開火：目標「${ps.nameZh}」仍被「${blockerNames}」保護，且本階段無隊友負責破甲`, {
+                    actorIdx: a.idx,
+                    partId: ps.id
+                  });
+                }
+              }
+            });
+            if (ph.endCondition === 'duration' && currentTime < Math.min(maxSimTimeS, phaseTimeLimit) - EPS) {
+              advanceDotsTo(Math.min(maxSimTimeS, phaseTimeLimit));
+              phaseEndReason = targetState.killed ? 'killed' : 'duration';
+            } else {
+              phaseEndReason = 'all_done';
+            }
+            break;
+          }
+
+          if (minTime > maxSimTimeS) {
+            advanceDotsTo(maxSimTimeS);
+            pActors.forEach(a => {
+              if (a.status !== 'done') {
                 a.status = 'done';
-                a.endReason = 'waiting_unlock_deadlock';
-                anyDeadlocked = true;
-                const blockerNames = ps.lockedBy.map(oid => targetState.partsState[oid] ? targetState.partsState[oid].nameZh : oid).join('／');
-                pushEvent('unlock_deadlock', `⛔ ${a.label} 無法開火：目標「${ps.nameZh}」仍被「${blockerNames}」保護，且無隊友負責破甲`, {
-                  actorIdx: a.idx,
-                  partId: ps.id
-                });
+                a.endReason = 'max_time';
+              }
+            });
+            pushEvent('max_time', `⏱ 達到模擬時間上限 ${maxSimTimeS}s，停止模擬`);
+            phaseEndReason = 'max_time';
+            break;
+          }
+
+          if (advanceDotsTo(minTime)) {
+            phaseEndReason = 'killed';
+            break;
+          }
+
+          for (let i = 0; i < pActors.length; i++) {
+            if (targetState.killed) break;
+            const a = pActors[i];
+            if ((a.status === 'ready' || a.status === 'reloading') && a.nextTime <= currentTime + EPS) {
+              if (a.pendingAction === 'reload_done') {
+                finishReload(a);
+              } else if (a.pendingAction === 'shot') {
+                fireActorShot(a);
+              }
+              if (isPhaseConditionMet(ph)) {
+                phaseEndReason = ph.endCondition;
+                break;
               }
             }
-          });
-          if (!anyDeadlocked) break;
-          break;
-        }
+          }
 
-        if (minTime > maxSimTimeS) {
-          advanceDotsTo(maxSimTimeS);
-          actors.forEach(a => {
-            if (a.status !== 'done') {
-              a.status = 'done';
-              a.endReason = 'max_time';
-            }
-          });
-          pushEvent('max_time', `⏱ 達到模擬時間上限 ${maxSimTimeS}s，停止模擬`);
-          break;
-        }
-
-        if (advanceDotsTo(minTime)) break;
-
-        // 依動作列順序處理所有於此時間點到期之事件（確保同毫秒事件順序穩定可重現）
-        for (let i = 0; i < actors.length; i++) {
-          if (targetState.killed) break;
-          const a = actors[i];
-          if ((a.status === 'ready' || a.status === 'reloading') && a.nextTime <= currentTime + EPS) {
-            if (a.pendingAction === 'reload_done') {
-              finishReload(a);
-            } else if (a.pendingAction === 'shot') {
-              fireActorShot(a);
-            }
+          if (targetState.killed) {
+            phaseEndReason = 'killed';
+            break;
+          }
+          if (isPhaseConditionMet(ph)) {
+            phaseEndReason = ph.endCondition;
+            break;
           }
         }
+
+        // 收尾本階段尚未結束之動作（例：達部位擊破或時間轉場條件）
+        pActors.forEach(a => {
+          if (a.status !== 'done') {
+            a.status = 'done';
+            if (!a.endReason) {
+              a.endReason = targetState.killed ? 'assisted' : 'phase_ended';
+            }
+          }
+        });
+
+        if (!targetState.killed && (normalizedPhases.length > 1 || mode === 'phased')) {
+          const endDesc = phaseEndReason === 'part_broken'
+            ? '指定部位已擊破'
+            : phaseEndReason === 'any_armor_unlock'
+              ? '已觸發破甲解鎖'
+              : phaseEndReason === 'duration'
+                ? `已達階段時長 ${ph.durationS.toFixed(1)}s`
+                : '本階段動作全數結束';
+          pushEvent('phase_end', `✅ 結束【${ph.name}】（${endDesc}｜耗時 ${round2(currentTime - phaseStart).toFixed(2)}s，本體剩 ${round1(Math.max(0, targetState.mainHp))} HP）`, {
+            phaseName: ph.name,
+            endReason: phaseEndReason
+          });
+        }
       }
+
+      prevPhaseFired = pActors.some(a => a.shotsFired > 0);
+      phaseSummaries.push({
+        phaseIdx: pIdx,
+        name: ph.name,
+        startTimeS: round2(phaseStart),
+        endTimeS: round2(currentTime),
+        durationS: round2(Math.max(0, currentTime - phaseStart)),
+        transitionDelayS: actualDelay,
+        endCondition: ph.endCondition,
+        endReason: targetState.killed ? 'killed' : phaseEndReason,
+        killedInPhase: Boolean(targetState.killed && targetState.killedAt >= phaseStart - EPS),
+        mainHpAfter: round1(Math.max(0, targetState.mainHp)),
+        actorIndices: pActors.map(a => a.idx)
+      });
+    }
+
+    // 全部階段結束後，若仍有燃燒／毒氣 DoT 尚未跳完且目標未死，讓餘燼跳完
+    if (!targetState.killed && Object.keys(targetState.activeDots).length > 0) {
+      advanceDotsTo(Math.min(maxSimTimeS, currentTime + DEFAULT_DOT_DURATION_S + 0.1));
     }
 
     // ==================== 整理統計輸出 ====================
@@ -1144,6 +1267,8 @@
       const continuousSec = a.isContinuous ? round2(a.shotsFired * a.shotInterval) : null;
       return {
         idx: a.idx,
+        phaseIdx: a.phaseIdx,
+        phaseName: a.phaseName,
         label: a.label,
         weaponId: a.weapon.id,
         weaponNameZh: a.weapon.name_zh,
@@ -1181,8 +1306,10 @@
       };
     });
 
-    // 整理顯示用部位血條清單（含受擊過、初始指定、以及有連鎖關係的內／外甲部位）
     const relevantPartIds = new Set();
+    normalizedPhases.forEach(ph => {
+      if (ph.endCondition === 'part_broken' && ph.endPartId) relevantPartIds.add(ph.endPartId);
+    });
     actors.forEach(a => {
       relevantPartIds.add(a.initialTargetPartId);
       relevantPartIds.add(a.targetPartId);
@@ -1230,20 +1357,17 @@
       });
     });
 
-    // 判斷整體失敗原因
     let failureReason = null;
     if (!targetState.killed) {
-      if (actorSummaries.every(a => a.endReason === 'waiting_unlock_deadlock')) {
+      if (actorSummaries.some(a => a.endReason === 'waiting_unlock_deadlock')) {
         failureReason = 'waiting_unlock_deadlock';
-      } else if (actorSummaries.some(a => a.endReason === 'waiting_unlock_deadlock')) {
-        failureReason = 'waiting_unlock_deadlock';
-      } else if (actorSummaries.every(a => a.endReason === 'ricochet_ineffective')) {
+      } else if (actorSummaries.length > 0 && actorSummaries.every(a => a.endReason === 'ricochet_ineffective')) {
         failureReason = 'ricochet';
-      } else if (actorSummaries.every(a => a.endReason === 'out_of_range')) {
+      } else if (actorSummaries.length > 0 && actorSummaries.every(a => a.endReason === 'out_of_range')) {
         failureReason = 'out_of_range';
       } else if (actorSummaries.some(a => a.endReason === 'max_time')) {
         failureReason = 'max_time';
-      } else if (actorSummaries.every(a => a.endReason === 'demo_only')) {
+      } else if (actorSummaries.length > 0 && actorSummaries.every(a => a.endReason === 'demo_only')) {
         failureReason = 'demo_only';
       } else {
         failureReason = 'not_killed';
@@ -1255,7 +1379,7 @@
 
     return {
       mode,
-      switchDelayS: mode === 'sequential' ? switchDelayS : 0,
+      switchDelayS: mode === 'sequential' ? legacySwitchDelayS : 0,
       superiorPacking,
       enemy: {
         id: enemy.id,
@@ -1280,12 +1404,41 @@
       killPartId: targetState.killPartId,
       killPartName: targetState.killPartName,
       killer,
+      phases: phaseSummaries,
       actors: actorSummaries,
       parts: partsSummary,
       events,
       keyEvents,
       truncatedByMaxShots: shotEventCount >= maxShotEvents
     };
+  }
+
+  /**
+   * 向下相容入口：保留既有扁平陣列（sequential / simultaneous）呼叫介面
+   */
+  function simulateSandbox(enemy, actions, weaponsById, armorChains, globalOptions) {
+    const opts = globalOptions || {};
+    const mode = opts.mode === 'simultaneous' ? 'simultaneous' : 'sequential';
+    const switchDelayS = Math.max(0, Number(opts.switchDelayS ?? 0.6));
+    const list = Array.isArray(actions) ? actions : [];
+    const phases = mode === 'sequential'
+      ? list.map((act, i) => ({
+        name: act.label || `步驟 #${i + 1}`,
+        endCondition: 'all_done',
+        transitionDelayS: i === 0 ? 0 : switchDelayS,
+        actions: [act]
+      }))
+      : [{
+        name: '同時集火',
+        endCondition: 'all_done',
+        transitionDelayS: 0,
+        actions: list
+      }];
+
+    return simulatePhasedSandbox(enemy, phases, weaponsById, armorChains, Object.assign({}, opts, {
+      _legacyMode: mode,
+      _onlyDelayIfPrevFired: mode === 'sequential'
+    }));
   }
 
   function formatOutcomeZh(result) {
@@ -1328,6 +1481,7 @@
     getArmorChainsForEnemy,
     getWeaponResupplyRounds,
     getWeaponAmmoSetup,
+    simulatePhasedSandbox,
     simulateSandbox,
     formatOutcomeZh
   };

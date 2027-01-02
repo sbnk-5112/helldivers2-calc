@@ -237,14 +237,16 @@
                        "c4_pack":  {
                                        "tags":  [
                                                     "demo_pack",
-                                                    "anti_heavy"
+                                                    "anti_heavy",
+                                                    "pierce_shield_spawner",
+                                                    "occupies_support_weapon"
                                                 ],
                                        "functional_scores":  {
                                                                  "demolition":  8.5,
                                                                  "antiTank":  6.5,
                                                                  "waveClear":  4.5
                                                              },
-                                       "notes":  "可攜式遙控炸藥包，擅長拆建築與設伏爆破重甲。"
+                                       "notes":  "可攜式遙控炸藥包（起爆器同時佔用支援武器格與背包格），可穿盾直拆光能曲速船、拆建築與設伏爆破重甲。"
                                    },
                        "solo_silo":  {
                                          "tags":  [

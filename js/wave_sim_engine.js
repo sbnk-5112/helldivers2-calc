@@ -1274,9 +1274,10 @@
     const isArc = proj.damage_type === 'Arc';
     const isWaspLock = LOCK_MEDIUM_PLUS_IDS.has(weapon.id);
     const effMag = (weapon.id === 'sta_x3_w_a_s_p_launcher_m2') ? 1 : Math.max(1, weapon.mag_capacity || 1);
+    const expTubes = ov.expendable_tubes || ((weapon.id === 'eat_17_expendable_anti_tank' || weapon.id === 'eat_700_expendable_napalm') ? 2 : 1);
     const maxTotalAmmo = (ammoModel === 'infinite' || ammoModel === 'heat')
       ? 999999
-      : (ammoModel === 'expendable' ? effMag : (effMag + (weapon.spare_rounds || 0)));
+      : (ammoModel === 'expendable' ? (effMag * expTubes) : (effMag + (weapon.spare_rounds || 0)));
     let ammoLeft = maxTotalAmmo;
     let magLeft = Math.min(effMag, ammoLeft);
     let reloadTimer = 0;
@@ -1284,6 +1285,8 @@
     let switchTimer = 0;
     let curTargetId = -1;
     let headingDeg = 90;
+    let activeHandsBusyS = 0;
+    let shotsFiredTotal = 0;
 
     let availFactor = 0.96;
     if (ammoModel === 'infinite' || ammoModel === 'heat') availFactor = 1.00;
@@ -1296,9 +1299,12 @@
       ? ov.charge_time_s
       : (weapon.charge_time_s || (weapon.id.endsWith('_m2') && weapon.category === 'energy' ? 1.0 : 0));
     const shotInterval = Math.max(60 / Math.max(1, weapon.fire_rate_rpm || 60), effCharge);
-    const reloadS = (ammoModel === 'infinite' || ammoModel === 'expendable' || weapon.backpack_fed)
+    const reloadS = (ammoModel === 'infinite' || weapon.backpack_fed)
       ? 0
-      : Math.max(0.2, weapon.reload_time_s || 2.5);
+      : (ammoModel === 'expendable' ? (expTubes > 1 ? 2.5 : 0) : Math.max(0.2, weapon.reload_time_s || 2.5));
+    // [BUG-047]: 1~2 shot massive AoE burst tools (EAT-411, EAT-700, GP-20 Ultimatum) hold fire until the wave accumulates
+    // or a threat closes in, instead of wasting their 1~2 shots on the first 40% spawn batch at t=0.3s!
+    const isHoldFireBurst = maxTotalAmmo <= 2 && Boolean(ov.fire_cluster || (exp && exp.outer_radius_m >= 6.5));
     const weaponStatuses = ov.statuses || weapon.statuses || [];
     const isStatusCcWeapon = weaponStatuses.some(s => /^Stun |^Gas_Confusion/i.test(s));
     const isHeavyPushWeapon = (weapon.stun || 0) >= 30 && (weapon.push || 0) >= 20;
@@ -1315,10 +1321,31 @@
       }
 
       if (t <= mainEnd + EPS && ammoLeft > 0) {
-        if (reloadTimer > 0) {
+        let holdFire = false;
+        if (isHoldFireBurst && shotsFiredTotal === 0) {
+          let activeCnt = 0;
+          let closestThreatD = Infinity;
+          for (let ei = 0; ei < enemies.length; ei++) {
+            const e = enemies[ei];
+            if (!e.active) continue;
+            activeCnt++;
+            if (e.alive) {
+              const d = dist2D(0, 0, e.x, e.y);
+              if (d < closestThreatD) closestThreatD = d;
+            }
+          }
+          const waveAccumulated = (activeCnt / Math.max(1, enemies.length)) >= 0.90 && t >= 4.8;
+          const threatClose = closestThreatD <= Math.max(15.0, safeDistM + 4.0);
+          if (!waveAccumulated && !threatClose) holdFire = true;
+        }
+        if (holdFire) {
+          // Player waits with primary / positioning until wave gathers or threatens
+        } else if (reloadTimer > 0) {
+          activeHandsBusyS += dt;
           reloadTimer -= dt;
           if (reloadTimer <= 0) magLeft = Math.min(effMag, ammoLeft);
         } else {
+          activeHandsBusyS += dt;
           if (switchTimer > 0) switchTimer = Math.max(0, switchTimer - dt);
           fireCooldown = Math.max(-dt, fireCooldown - dt);
 
@@ -1409,6 +1436,7 @@
               let shotsThisTick = 0;
               while (fireCooldown <= EPS && magLeft > 0 && ammoLeft > 0 && shotsThisTick < 12) {
                 shotsThisTick++;
+                shotsFiredTotal++;
                 magLeft--;
                 ammoLeft--;
                 fireCooldown += shotInterval;
@@ -1507,6 +1535,21 @@
                       }
                     }
 
+                    if (ov.fire_cluster) {
+                      const fc = ov.fire_cluster;
+                      for (let k = 0; k < (fc.count || 6); k++) {
+                        const pt = sampleDisk(rng, fc.scatter_radius_m || 9.0);
+                        activeZones.push({
+                          type: 'fire_pool',
+                          x: ex + pt.x,
+                          y: ey + pt.y,
+                          radius: fc.pool_radius_m || 4.5,
+                          remainingS: fc.duration_s || 15.0,
+                          statuses: fc.statuses || ['Fire', 'BurningHeavy']
+                        });
+                      }
+                    }
+
                     if (weapon.explosion_arc && ov.arc_geometry) {
                       const arcG = ov.arc_geometry;
                       const near = enemies.filter(o => o.active && o.alive && dist2D(ex, ey, o.x, o.y) <= arcG.range_m + o.info.hitRadiusM);
@@ -1535,11 +1578,16 @@
     }
 
     const applyWepBurn = profileCfg ? profileCfg.apply_weapon_burn_penalty : true;
-    if (applyWepBurn && ammoModel !== 'infinite' && ammoModel !== 'heat' && maxTotalAmmo < 99999 && maxTotalAmmo > 0) {
+    if (applyWepBurn && ammoModel !== 'infinite' && ammoModel !== 'heat' && ammoModel !== 'expendable' && maxTotalAmmo < 99999 && maxTotalAmmo > 0) {
       const burnedFrac = clamp((maxTotalAmmo - ammoLeft) / maxTotalAmmo, 0, 1);
       availFactor = clamp(availFactor * (1.0 - 0.16 * burnedFrac), 0.70, 1.0);
     }
-    return finalizeRun(enemies, activeZones, scenarioCfg, runStats, 1, availFactor, { handsBusyS: mainEnd });
+    // Realistic hands-busy time: continuous weapons occupy ~15s, whereas 1~2 shot fire-and-forget expendables
+    // (EAT-411, EAT-700, EAT-17) or 2-shot Ultimatum only occupy ~2.2s per shot/reload!
+    const effHandsBusyS = ammoModel === 'expendable'
+      ? clamp(Math.max(activeHandsBusyS, shotsFiredTotal * 2.2), 1.0, mainEnd)
+      : (maxTotalAmmo <= 2 ? clamp(Math.max(activeHandsBusyS, shotsFiredTotal * 2.2), 1.0, mainEnd) : mainEnd);
+    return finalizeRun(enemies, activeZones, scenarioCfg, runStats, 1, availFactor, { handsBusyS: effHandsBusyS });
   }
 
   function averageRuns(runs) {

@@ -1099,6 +1099,7 @@
       else if (st.id === 'orbital_gatling_barrage') routeAScore = clamp(6.6 * availMult, 0, 7.0);
       else if (st.id === 'orbital_laser') routeAScore = 7.5;
       else if (st.id === 'portable_hellbomb') routeAScore = 8.4;
+      else if (st.id === 'c4_pack') routeAScore = 8.0;
       else routeAScore = clamp(7.4 * availMult, 0, 8.4);
     }
 
@@ -1142,6 +1143,22 @@
     const mobilityEscape = fs.mobilityEscape !== undefined ? fs.mobilityEscape : 0;
     const survivability = fs.survivability !== undefined ? fs.survivability : 0;
 
+    // [#57 fix]: map mitigable stratagem self-risks (Tesla Tower -> arc; mortar/mine -> explosive) so resist armors trigger synergy
+    let selfRiskType = null;
+    let selfRiskPenalty = 0;
+    if (survivability < 0) {
+      selfRiskPenalty = Math.abs(survivability);
+      if (st.id === 'tesla_tower' || tags.includes('cc_arc')) {
+        selfRiskType = 'arc';
+      } else if (st.id === 'mortar_sentry' || st.id === 'anti_personnel_minefield') {
+        selfRiskType = 'explosive';
+      } else if (tags.includes('fire_dot')) {
+        selfRiskType = 'fire';
+      } else if (tags.includes('gas_confusion')) {
+        selfRiskType = 'gas';
+      }
+    }
+
     return {
       id: st.id,
       name_zh: st.name_zh,
@@ -1170,7 +1187,9 @@
         antiAir: tags.includes('anti_air') ? 2 : tags.includes('anti_air_light') ? 1 : 0,
         synergy: tagCfg.synergy || null,
         tags,
-        notes: tagCfg.notes || ''
+        notes: tagCfg.notes || '',
+        selfRiskType,
+        selfRiskPenalty
       }
     };
   }
@@ -1263,12 +1282,19 @@
         includeDot: true
       };
 
-      const expCd = w.id === 'eat_17_expendable_anti_tank' ? 70 * shipParams.cooldownMult
-        : w.id === 'mls_4x_commando' ? 120 * shipParams.cooldownMult
-        : w.id === 'eat_700_expendable_napalm' ? 140 * shipParams.cooldownMult
-        : w.id === 'eat_411_leveller' ? 180 * shipParams.cooldownMult
-        : 120 * shipParams.cooldownMult;
-      const expTubes = w.id === 'eat_17_expendable_anti_tank' ? 2 : 1;
+      // [BUG-047 fix]: read true expendable cooldown directly from stratagems.json (EAT-17=70s, EAT-700=100s, Commando=120s, EAT-411=140s)
+      const linkedStrat = stratagems.find(s =>
+        s.linked_weapon && w.name_en && s.linked_weapon.toUpperCase() === w.name_en.toUpperCase()
+      );
+      const baseExpCd = (linkedStrat && linkedStrat.cooldown_s)
+        ? linkedStrat.cooldown_s
+        : (w.id === 'eat_17_expendable_anti_tank' ? 70
+          : w.id === 'eat_700_expendable_napalm' ? 100
+          : w.id === 'mls_4x_commando' ? 120
+          : w.id === 'eat_411_leveller' ? 140
+          : 120);
+      const expCd = baseExpCd * shipParams.cooldownMult;
+      const expTubes = (w.id === 'eat_17_expendable_anti_tank' || w.id === 'eat_700_expendable_napalm') ? 2 : 1;
       // Supply Pack helps primary, secondary, and NON-backpack support weapons
       const weaponSupMult = (w.requires_backpack ? 1.0 : supplySustainMult);
 
@@ -1349,6 +1375,7 @@
           survivability: round1(-selfRiskPenalty)
         },
         meta: {
+          ap: (w.projectile && w.projectile.ap) || 0,
           demo: demoInfo.demo,
           canCloseDoor: demoInfo.canCloseDoor,
           isPierceShield: demoInfo.isPierceShield,
@@ -1665,7 +1692,9 @@
       const sObj = scored.stratagems[sid];
       if (!sObj) continue;
       if (sObj.is_backpack) backpackItems.push(sObj.name_zh);
-      if (sObj.category === 'support_weapon') supportWeaponItems.push(sObj.name_zh);
+      // [#52 fix]: c4_pack detonator occupies the support weapon slot in addition to backpack slot
+      const occupiesSupport = sObj.category === 'support_weapon' || Boolean(sObj.meta && sObj.meta.tags && sObj.meta.tags.includes('occupies_support_weapon'));
+      if (occupiesSupport) supportWeaponItems.push(sObj.name_zh);
     }
     if (backpackItems.length > 1) {
       conflicts.push(`背包欄位衝突：同時帶了 ${backpackItems.join(' ＋ ')}（無法同時背負）`);
@@ -1673,7 +1702,9 @@
     if (supportWeaponItems.length > 1) {
       const nonExp = stratIds.filter(sid => {
         const s = scored.stratagems[sid];
-        return s && s.category === 'support_weapon' && (!s.meta || s.meta.ammoModel !== 'expendable');
+        if (!s) return false;
+        const occ = s.category === 'support_weapon' || Boolean(s.meta && s.meta.tags && s.meta.tags.includes('occupies_support_weapon'));
+        return occ && (!s.meta || s.meta.ammoModel !== 'expendable');
       });
       if (nonExp.length > 1) {
         conflicts.push(`支援武器欄位重疊：${supportWeaponItems.join(' ＋ ')}（僅能同時持有一把主支援武器）`);
@@ -1777,10 +1808,18 @@
       return s && s.category === 'sentry_defense';
     });
     const turretSentryCount = defenseStratIds.filter(sid => /_sentry$|^tesla_tower$/.test(sid)).length;
+    const mortarCount = defenseStratIds.filter(sid => /mortar_sentry$/.test(sid)).length;
+    const directTurretCount = turretSentryCount - mortarCount;
     const mineCount = defenseStratIds.filter(sid => /mine/.test(sid)).length;
     const emplacementCount = defenseStratIds.filter(sid => /emplacement|battlement/.test(sid)).length;
     const hasShieldRelay = defenseStratIds.includes('shield_generator_relay');
     const defenseStratCount = defenseStratIds.length;
+    const hasGuardDog = stratIds.some(sid => stratTagOf(sid).includes('drone_auto'));
+    const hasSeekerGrenade = Boolean(throwableItem && throwableItem.id === 'g_50_seeker');
+    const hasStealthDemoPack = stratIds.includes('c4_pack') || stratIds.includes('portable_hellbomb');
+    const selfRiskItemCount = items.filter(i => ((i.meta && i.meta.selfRiskPenalty) || 0) > 0 || i.scores.survivability < 0).length;
+    const isMartyrNukeBuild = (armorPassive.id === 'integrated_explosives' && stratIds.includes('portable_hellbomb'))
+      || (selfRiskItemCount >= 4 && axes.demolition >= 9.5);
     const hasRedStrike = stratIds.some(sid => {
       const s = scored.stratagems[sid];
       return s && (s.category === 'orbital' || s.category === 'eagle');
@@ -1819,6 +1858,7 @@
     const FACTION_TERMS = {
       terminids: {
         chaff: '跳蟲／獵手小海',
+        closeThreat: '跳蟲／獵手',
         medium: '阿爾法指揮官／膽汁噴吐蟲／蟲巢守衛',
         antiTank: '衝鋒蟲／泰坦／穿刺蟲',
         waveEvent: '蟲洞大噴發',
@@ -1827,6 +1867,7 @@
       },
       automatons: {
         chaff: '騎兵巡邏隊與火箭步兵',
+        closeThreat: '狂戰士',
         medium: '重型破壞者／強化步行機／狂戰士',
         antiTank: '巨型殲滅者／坦克／移動工廠',
         waveEvent: '空降艇重裝海',
@@ -1835,6 +1876,7 @@
       },
       illuminate: {
         chaff: '無票者屍潮',
+        closeThreat: '無票者／血肉暴徒',
         medium: '監督者／血肉暴徒',
         antiTank: '收割機／魟艦',
         waveEvent: '曲速船空降混編潮',
@@ -1845,6 +1887,8 @@
     const F = FACTION_TERMS[faction] || FACTION_TERMS.terminids;
 
     const archetypes = [];
+    // [#54] legendary martyr nuke archetype
+    if (isMartyrNukeBuild) archetypes.push('民主獻身核爆教主');
     if (axes.survivability < 3.5 && axes.mobilityEscape >= 8.5) archetypes.push(hasMobilityPack ? '飛天玻璃大砲刺客' : '極限機動玻璃大砲');
     if (axes.mobilityEscape >= 7.2 && axes.demolition >= 7.0) archetypes.push('高機動游擊拆巢流');
     else if (axes.mobilityEscape >= 7.2 && (hasSmoke || hasMobilityPack)) archetypes.push('煙霧／位移拉扯脫戰流');
@@ -1854,16 +1898,20 @@
     }
     if (turretSentryCount >= 4) archetypes.push('全自動砲塔艦隊');
     else if (turretSentryCount === 3) archetypes.push('絕地塔防工程師');
-    else if (turretSentryCount === 2) archetypes.push('陣地砲塔防線流');
+    else if (turretSentryCount === 2) archetypes.push(directTurretCount === 0 ? '曲射迫擊封鎖流' : '陣地砲塔防線流');
     if (mineCount >= 3) archetypes.push('步步驚心雷區教主');
     else if (mineCount === 2) archetypes.push('地雷封路焦土流');
     if (vehicleCount >= 1) archetypes.push('機甲／載具重裝突擊流');
     if ((hasFireGear && hasAreaGasOrEms) || (axes.cc >= 6.2 && axes.waveClear >= 7.2 && hasAreaGasOrEms)) archetypes.push('控殺一體焦土流');
-    if (axes.survivability >= 7.2 && axes.cc >= 6.0) archetypes.push('重裝陣地坦控流');
+    // [#56 fix]: prevent high-mobility guerrilla builds from being labeled 重裝陣地坦控流 simultaneously
+    if (axes.survivability >= 7.2 && axes.cc >= 6.0 && axes.mobilityEscape < 7.0) archetypes.push('重裝陣地坦控流');
+    else if (axes.mobilityEscape >= 7.2 && axes.cc >= 6.5) archetypes.push('高機動控場游擊流');
     else if (axes.survivability >= 7.2 && stationaryWeapons.length > 0 && axes.mobilityEscape < 5.0) archetypes.push('重裝掩體火力釘子');
-    else if (axes.survivability >= 7.4) archetypes.push('正面硬扛推進流');
-    if (maxCombatAxis >= 8.5 && axes.survivability < 3.8 && axes.mobilityEscape < 6.8) archetypes.push('高風險玻璃大砲流');
-    if (axes.antiTank >= 8.2 && axes.medium >= 7.0 && axes.waveClear < 5.8) archetypes.push('遠程重甲點名專家');
+    else if (axes.survivability >= 7.4 && axes.mobilityEscape < 7.5) archetypes.push('正面硬扛推進流');
+    if (!isMartyrNukeBuild && maxCombatAxis >= 8.5 && axes.survivability < 3.8 && axes.mobilityEscape < 6.8) archetypes.push('高風險玻璃大砲流');
+    // [#60] Elite all-target fire core (chaff + medium + antiTank all >= 8.5)
+    if (axes.chaff >= 8.5 && axes.medium >= 8.5 && axes.antiTank >= 8.5) archetypes.push('全目標通殺火力核心');
+    else if (axes.antiTank >= 8.2 && axes.medium >= 7.0 && axes.waveClear < 5.8) archetypes.push('遠程重甲點名專家');
     else if (axes.antiTank >= 8.2 && axes.medium >= 7.0) archetypes.push('重甲攻堅反坦核心');
     else if (axes.antiTank >= 8.2) archetypes.push('專職反坦重砲位');
     if (axes.waveClear >= 7.8 && axes.chaff >= 6.8) archetypes.push('增援壓制洗地主力');
@@ -2026,12 +2074,24 @@
     const axisValues = AXIS_IDS.map(k => axes[k]);
     const axisSpread = Math.max(...axisValues) - Math.min(...axisValues);
     let playstyleTip = '';
-    if (turretSentryCount >= 3) {
-      playstyleTip = '極致「全自動塔防工程」節奏：守撤離、昇旗與防禦資產任務體驗拉滿，開戰前錯開高點架設砲塔即可形成立體交叉火網，自己專注保塔與修補盲區。';
+    if (isMartyrNukeBuild) {
+      playstyleTip = `極致「民主獻身爆破」節奏：全身滿載超規格爆破物與核彈，直衝大型${F.spawner}或重兵據點一換多直接蒸發全場（引爆前務必先請隊友退後 50 公尺）！`;
+    } else if (turretSentryCount >= 3) {
+      if (directTurretCount === 0) {
+        playstyleTip = `極致「曲射迫擊砲陣地封鎖」節奏：務必將迫擊砲藏在山坡或掩體後方避免遭集火拆毀，藉遠程曲射把戰場鎖成慢動作牢籠，自己${axes.antiTank < 4.5 ? `專注拉扯視野並標記${F.antiTank}交給反坦隊友收頭` : '專注保塔與點殺高威脅重甲'}。`;
+      } else {
+        playstyleTip = `極致「全自動塔防工程」節奏：守撤離、昇旗與防禦資產任務體驗拉滿，開戰前錯開高點架設直射砲塔${mortarCount > 0 ? '（迫擊砲則藏在掩體後方）' : ''}即可形成立體交叉火網，自己專注保塔與修補盲區。`;
+      }
     } else if (mineCount >= 2) {
       playstyleTip = `偏向「區域封鎖佈雷」節奏：預先在${F.waveEvent}出口、撤退必經隘口與側翼撒雷，用連環地雷與控場把追兵活活拖死在雷區裡，自己順勢拉距離處理高威脅目標。`;
     } else if (turretSentryCount === 2) {
-      playstyleTip = '偏向「交叉火力陣地防線」節奏：觸發增援或守點前搶先在高地／側翼錯開架設哨戒，讓砲塔分擔正面雜兵與中甲壓力，自己專注保砲台與點殺衝鋒重甲。';
+      // [#61 fix]: separate indirect mortars (hide behind cover) from direct turrets (high ground), and never tell antiTank < 4.5 to snipe heavies!
+      if (directTurretCount === 0) {
+        playstyleTip = `偏向「曲射迫擊砲陣地封鎖」節奏：觸發增援或守點前將迫擊砲藏在山坡／掩體後方防被打爆，藉遠程曲射持續癱瘓與消耗敵群，自己${axes.antiTank < 4.5 ? `專注拉扯視野並標記${F.antiTank}交給反坦隊友收頭` : `專注保砲台與點殺突進的${F.antiTank}`}。`;
+      } else {
+        const heavyTask = axes.antiTank < 4.5 ? `標記${F.antiTank}交給反坦隊友收頭` : `點殺突進的${F.antiTank}`;
+        playstyleTip = `偏向「交叉火力陣地防線」節奏：觸發增援或守點前搶先在高地／側翼錯開架設哨戒${mortarCount > 0 ? '（迫擊砲藏在掩體後方）' : ''}，讓砲塔分擔正面雜兵與中甲壓力，自己專注保砲台並${heavyTask}。`;
+      }
     } else if (vehicleCount >= 1) {
       // [#48 fix]: faction-accurate spawner name
       playstyleTip = `偏向「機甲重裝突破」節奏：平時靠隨身武器與低冷卻戰備推進，把載具留到大型${F.spawner}、旗幟或撤離點高壓波次一口氣輾壓。`;
@@ -2073,6 +2133,27 @@
     // Build-specific combo / flavor highlights (max 3)
     const comboNotes = [];
     const arcItemCount = items.filter(i => /arc_|blitzer|tesla|de_escalator|k_9|g_31_arc/i.test(i.id)).length;
+    // [#54] Martyr nuke build highlight
+    if (isMartyrNukeBuild) {
+      comboNotes.push(armorPassive.id === 'integrated_explosives'
+        ? '☢️ 民主獻身核爆教主：內置炸藥＋滿身巨型爆破物，連陣亡都是輸出循環的一環——出發前唯一建議是請隊友與你保持 50 公尺安全距離！'
+        : `☢️ 行走自走核彈：全身塞滿超規格爆破物（生存 ${axes.survivability}），火力毀天滅地——出發前唯一建議是請隊友與你保持 50 公尺安全距離！`);
+    }
+    // [#50] Ghost Demolition Agent
+    if ((isStealthArmor || hasSmoke) && hasStealthDemoPack) {
+      comboNotes.push('🕵️ 幽靈爆破特務：潛行匿蹤＋煙霧掩護＋遙控定點爆破，能全程避開正面團戰把敵方據點與支線目標拆個精光！');
+    }
+    // [#62] Dual-CC Mortar Cage & Iron Wall CC Tank
+    if (stratIds.includes('ems_mortar_sentry') && stratIds.includes('gas_mortar_sentry')) {
+      comboNotes.push('🌫️ 雙控迫擊毒霧牢籠：靜電迫擊砲原地定身＋毒氣迫擊砲持續致盲掉血，務必藏在山坡或掩體後方架設，能把整片戰場變成慢動作牢籠！');
+    }
+    if (axes.survivability >= 9.0 && axes.cc >= 9.0) {
+      comboNotes.push('🛡️ 移動鐵壁控場聖坦：雙滿級坦度與控場讓你幾乎打不死也推不動，最適合幫重反坦與輸出隊友頂線開視野！');
+    }
+    // [#59] Full-Auto AI Fireteam
+    if (hasGuardDog && turretSentryCount >= 1) {
+      comboNotes.push(`🤖 AI 協同火力網：護衛犬護背＋哨戒砲架側翼${hasSeekerGrenade ? '＋追擊者無人機自動鎖敵' : ''}，一個人就能鋪出多角度立體交叉火力！`);
+    }
     if (stratIds.includes('one_true_flag')) {
       const paladinExtra = (stratIds.includes('ballistic_shield_backpack') || armorPassive.id === 'peak_physique')
         ? '（搭配彈道盾／巔峰體魄近戰浪漫拉滿，但實戰火力仍請多仰賴機甲、戰備與隊友！）'
@@ -2126,7 +2207,7 @@
     }
     if (turretSentryCount >= 3) {
       comboNotes.push(`🗼 全自動砲塔艦隊（${turretSentryCount} 座）：守撤離、昇旗與防禦任務火力覆蓋拉滿；但推大型據點較缺瞬發轟炸手段。`);
-    } else if (turretSentryCount === 2) {
+    } else if (turretSentryCount === 2 && directTurretCount >= 1) {
       comboNotes.push('🗼 多砲塔防線（2 座）：開戰前錯開高點架設可形成交叉火網，但記得優先清理會撞塔的重甲。');
     }
     if (ammoLevel === 'self_sufficient' && !hasSupplyPack) {
@@ -2146,7 +2227,8 @@
       cautionNotes.push(`🧩 尚有 ${4 - stratIds.length} 個戰備格未填：可直接依下方缺口補上對應戰備（例如反坦、洗地或拆巢紅球）來完成配裝！`);
     }
     if (hasDoubleSelfBoom) {
-      cautionNotes.push('💥 雙自爆死角：主副武貼臉開火皆有爆炸自傷風險，被狂戰士／獵手貼身時沒有安全自衛手段，務必拉開距離或搭配控場手雷！');
+      // [#55 fix]: faction-accurate close-range threat wording
+      cautionNotes.push(`💥 雙自爆死角：主副武貼臉開火皆有爆炸自傷風險，被${F.closeThreat}貼身時沒有安全自衛手段，務必拉開距離或搭配控場手雷！`);
     }
     if (hasUnmitigatedDoubleEdge) {
       cautionNotes.push(`🔥 雙刃鐮刀未搭防火甲：未穿阻燃／抗火護甲時高熱自燒掉血極快，務必嚴格控溫或靠補給包頻繁插針${isStealthArmor ? '（且自燃發光配潛行甲略顯反差）' : ''}！`);
@@ -2175,6 +2257,10 @@
     }
     if (onlyUltimatumAt) {
       cautionNotes.push(`🎯 反坦單點押寶留意：目前重甲火力幾乎全壓在超短拋物線的「GP-20 最後通牒」${hasSupplyPack ? '（幸好有補給包撐彈量）' : '（且未帶補給包僅 2 發！）'}，遇遠距重甲或連續多隻大怪極易卡手。`);
+    }
+    // [#51] Zero support weapon + light-pen primary sustained combat caution
+    if (!supportItem && vehicleCount === 0 && primaryItem && primaryItem.meta && (primaryItem.meta.ap || 0) <= 2) {
+      cautionNotes.push('🔫 零支援武＋輕穿主武留意：未攜帶常駐支援武器且主武僅輕穿（AP2），戰備／炸藥冷卻期難以正面硬拚高血量精英或重甲，建議嚴格靠脫戰拉扯或撿地圖支援武器補火力！');
     }
     if ((faction === 'automatons' || faction === 'illuminate') && antiAir.level === 'blind_spot') {
       const airThreat = faction === 'automatons' ? '砲艇巡邏隊與砲艇工廠' : '魟艦與高空監察官';
@@ -2206,7 +2292,7 @@
     const portableHeavyAtCount = items.filter(i => i.category !== 'sentry_defense' && i.scores.antiTank >= 7.0).length;
     if (portableHeavyAtCount >= 3 && axes.cc < 2.0) {
       const ccWord = axes.cc < 0.8 ? '硬控近乎為零' : '硬控偏低';
-      cautionNotes.push(`⚖️ 反坦溢出／${ccWord}留意：已帶 ${portableHeavyAtCount} 張隨身／空襲高反坦牌但${ccWord}（控場 ${axes.cc}），若實戰常被狂戰士／獵手貼臉，可把多餘反坦位換成毒氣或暈雷。`);
+      cautionNotes.push(`⚖️ 反坦溢出／${ccWord}留意：已帶 ${portableHeavyAtCount} 張隨身／空襲高反坦牌但${ccWord}（控場 ${axes.cc}），若實戰常被${F.closeThreat}貼臉，可把多餘反坦位換成毒氣或暈雷。`);
     }
     if (stratIds.includes('orbital_laser')) {
       cautionNotes.push('🔦 軌道雷射配額提醒：整場任務限用 3 次且冷卻偏長，建議留給大型據點、雙重增援或撤離救場再交。');
@@ -2261,8 +2347,10 @@
     }
 
     // Faction-authentic, non-redundant teammate complement & squad division-of-labor scripts
+    // [#53 & #58 fix]: real hard gapIds ALWAYS take precedence over secondary cautions, never push Supply Pack to self-sufficient builds, and deduplicate Illuminate ship-destroyer hints!
     const playerHasGasOrStrongCc = hasGasGear || hasAreaGasOrEms || axes.cc >= 4.5;
-    const playerNeedsAmmoBuddy = (ammoLevel === 'ammo_hungry' && !hasSupplyPack) || (onlyUltimatumAt && !hasSupplyPack);
+    const playerNeedsAmmoBuddy = ammoLevel === 'ammo_hungry' && !hasSupplyPack;
+    const alreadyHasIllumDemoBuddy = faction === 'illuminate' && gapIds.includes('demolition');
     const pairingHints = [];
     const addHint = (text) => {
       if (text && !pairingHints.includes(text)) pairingHints.push(text);
@@ -2274,10 +2362,6 @@
         : faction === 'illuminate'
           ? '帶雷射砲／反器材／機砲的「收割機與魟艦點殺隊友」'
           : '帶無後座力／類星體／長矛的「衝鋒與泰坦點殺隊友」');
-    } else if (onlyUltimatumAt) {
-      addHint(faction === 'automatons'
-        ? '帶遠程無後座力／類星體的「中遠距反坦隊友」'
-        : '能拉開距離收泰坦／重甲的「遠程重反坦隊友」');
     }
     if (gapIds.includes('waveClear')) {
       addHint(faction === 'automatons'
@@ -2286,8 +2370,12 @@
           ? '帶飛鷹集束／凝固汽油或機槍哨戒的「屍潮清場隊友」'
           : '帶軌道凝固汽油／空爆或飛鷹集束的「蟲潮洗地救場隊友」');
     }
-    if (playerNeedsAmmoBuddy) {
-      addHint('帶 B-1 補給包的「彈藥後勤隊友」');
+    if (gapIds.includes('demolition')) {
+      addHint(faction === 'illuminate'
+        ? '帶 500kg／軌道精準穿盾拆船的「拆營攻堅隊友」'
+        : faction === 'automatons'
+          ? '帶 500kg／飛鷹空襲／無後座力的「遠距拆廠隊友」'
+          : '帶榴彈發射器／十字弓／500kg 的「高速清巢隊友」');
     }
     if (gapIds.includes('chaff')) {
       addHint(faction === 'automatons'
@@ -2303,13 +2391,6 @@
           ? '拿機砲／高射速機槍／電漿武器的「監察官與血肉暴徒殺手」'
           : '拿榴彈／機砲／重穿主武的「中甲精英清道夫」');
     }
-    if (gapIds.includes('demolition')) {
-      addHint(faction === 'illuminate'
-        ? '帶 500kg／軌道精準穿盾拆船的「拆營攻堅隊友」'
-        : faction === 'automatons'
-          ? '帶 500kg／飛鷹空襲／無後座力的「遠距拆廠隊友」'
-          : '帶榴彈發射器／十字弓／500kg 的「高速清巢隊友」');
-    }
     if (gapIds.includes('survivability') || gapIds.includes('mobilityEscape')) {
       if (hasStationaryMobilityDrag && axes.mobilityEscape < 6.0) {
         addHint(faction === 'automatons'
@@ -2324,20 +2405,33 @@
             ? '帶毒氣／靜電場或高射速清潮的「控場護航隊友」'
             : '帶毒氣／靜電場或高擊退清潮的「控場保排隊友」');
       } else if (axes.chaff >= 8.5) {
-        // [#41 fix]: player already dominates chaff (e.g. M-1000 Maxigun 10.0) — NEVER recommend another chaff-clear buddy!
+        // [#41 & #53 fix]: player dominates chaff; never repeat Illuminate demo hint if demolition gap already added it!
         addHint(faction === 'automatons'
           ? '帶護盾中繼站或遠程反坦的「陣地保排隊友」'
           : faction === 'illuminate'
-            ? '帶 500kg／軌道精準穿盾拆船與遠程對空的「攻堅點殺隊友」'
+            ? (alreadyHasIllumDemoBuddy
+              ? '帶機砲／雷射砲負責遠程對空與點殺收割機的「防空火力隊友」'
+              : '帶 500kg／軌道精準穿盾拆船與遠程對空的「攻堅點殺隊友」')
             : '帶無後座力／長矛遠程秒衝鋒與泰坦的「重反坦保排隊友」');
       } else {
-        // Player already owns gas/strong CC: never recommend duplicate gas/CC!
+        // Player already owns gas/strong CC: never recommend duplicate gas/CC or duplicate Illuminate demo!
         addHint(faction === 'automatons'
           ? '帶護盾中繼站或正面重甲拉仇恨的「前排抗線隊友」'
           : faction === 'illuminate'
-            ? '帶 500kg／軌道精準穿盾拆船或機槍正面扛線破盾的「前排攻堅隊友」'
+            ? (alreadyHasIllumDemoBuddy
+              ? '拿高射速機槍正面扛線破盾並幫清無票者的「前排護航隊友」'
+              : '帶 500kg／軌道精準穿盾拆船或機槍正面扛線破盾的「前排攻堅隊友」')
             : '拿機槍／噴火正面扛線清蟲的「前排護航隊友」');
       }
+    }
+    // Secondary helpers (only fill remaining slots AFTER real hard gapIds)
+    if (playerNeedsAmmoBuddy) {
+      addHint('帶 B-1 補給包的「彈藥後勤隊友」');
+    }
+    if (!gapIds.includes('antiTank') && onlyUltimatumAt) {
+      addHint(faction === 'automatons'
+        ? '帶遠程無後座力／類星體的「中遠距反坦隊友」'
+        : '能拉開距離收泰坦／重甲的「遠程重反坦隊友」');
     }
 
     let squadPairing = '';

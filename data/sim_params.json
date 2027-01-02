@@ -1552,7 +1552,24 @@
                                                                                               "Stun Small"
                                                                                           ]
                                                                          }
-                                                    }
+                                                    },
+                             "eat_411_leveller":  {
+                                                      "expendable_tubes":  1,
+                                                      "range_m":  55.0
+                                                  },
+                             "eat_700_expendable_napalm":  {
+                                                               "expendable_tubes":  2,
+                                                               "fire_cluster":  {
+                                                                                    "count":  6,
+                                                                                    "scatter_radius_m":  9.0,
+                                                                                    "pool_radius_m":  4.5,
+                                                                                    "duration_s":  15.0,
+                                                                                    "statuses":  [
+                                                                                                     "Fire",
+                                                                                                     "BurningHeavy"
+                                                                                                 ]
+                                                                                }
+                                                           }
                          },
     "throwable_overrides":  {
                                 "g_10_incendiary":  {

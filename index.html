@@ -401,8 +401,21 @@
               顯示陣營參考輪廓
             </label>
           </div>
+          <div class="m3-cmp-bar" id="m3-cmp-bar">
+            <div class="m3-cmp-row">
+              <span class="m3-cmp-tag cmp-b">🩵 對比 B</span>
+              <select id="m3-cmp-b" aria-label="選擇對比配裝 B"></select>
+              <button type="button" id="m3-cmp-snap-b" class="btn-secondary btn-xs" title="將目前配裝鎖定成暫時快照放入對比 B，方便微調前後對比">📸 鎖定現況</button>
+            </div>
+            <div class="m3-cmp-row">
+              <span class="m3-cmp-tag cmp-c">🟣 對比 C</span>
+              <select id="m3-cmp-c" aria-label="選擇對比配裝 C"></select>
+              <button type="button" id="m3-cmp-clear" class="btn-secondary btn-xs hidden">清除對比</button>
+            </div>
+          </div>
           <div id="m3-radar-wrap" class="m3-radar-wrap"></div>
           <div id="m3-radar-legend" class="m3-radar-legend"></div>
+          <div id="m3-cmp-table-wrap" class="m3-cmp-table-wrap hidden"></div>
         </div>
 
         <div class="card">
@@ -485,19 +498,20 @@
       </div>
     </section>
 
-    <!-- ==================== MODE 4: TEAM / RELAY SANDBOX ==================== -->
+    <!-- ==================== MODE 4: TEAM / PHASED SANDBOX ==================== -->
     <section id="mode4-panel" class="mode-panel">
-      <!-- Target & Presets -->
+      <!-- Target, Presets & Save/Share -->
       <div class="card">
         <div class="card-header-flex allparts-header">
           <div>
-            <h2 class="card-title">1. 目標敵人與實戰範例</h2>
-            <p class="hint" style="margin:2px 0 0;">同步追蹤敵人本體 HP、受擊部位獨立血條、傳導上限與外甲破甲解鎖，支援「單人切槍接力」與「多人同時集火」。</p>
+            <h2 class="card-title">1. 目標敵人、實戰劇本與存檔</h2>
+            <p class="hint" style="margin:2px 0 0;">自由編排多階段混合戰術（不設階段與動作上限）：<strong>階段內同時集火、階段間依條件順序接力</strong>，完整保留敵人殘血、破甲解鎖與 DoT。</p>
           </div>
           <div class="m4-presets" id="m4-presets">
             <button type="button" class="btn-secondary btn-xs" data-preset="charger_solo_relay">① 單人切槍：EAT破甲→步槍打肉</button>
             <button type="button" class="btn-secondary btn-xs" data-preset="factory_strider_duo">② 雙人合作：破移動工廠頭甲</button>
-            <button type="button" class="btn-secondary btn-xs" data-preset="vox_engine_trio">③ 三人聯合：集火躁轟引擎</button>
+            <button type="button" class="btn-secondary btn-xs" data-preset="factory_strider_3phase">③ 三階段小隊：拆砲→破甲→四人集火</button>
+            <button type="button" class="btn-secondary btn-xs" data-preset="vox_engine_trio">④ 三人同時集火：躁轟引擎</button>
           </div>
         </div>
 
@@ -519,43 +533,47 @@
         <div id="m4-enemy-preview" class="m4-enemy-preview"></div>
 
         <div class="m4-sim-bar">
-          <div class="m4-mode-toggle" role="group" aria-label="模擬執行模式">
-            <button type="button" id="m4-mode-seq" class="m4-toggle-btn active" aria-pressed="true">
-              依序接力（單人切槍／先後配合）
-            </button>
-            <button type="button" id="m4-mode-sim" class="m4-toggle-btn" aria-pressed="false">
-              同時集火（多人聯合攻擊）
-            </button>
-          </div>
-
           <div class="m4-sim-opts">
-            <label id="m4-switch-delay-wrap" class="m4-delay-label" for="m4-switch-delay">
-              切槍／接力延遲
-              <input type="number" id="m4-switch-delay" min="0" max="10" step="0.1" value="0.6" />
-              秒
-            </label>
             <label class="checkbox-label">
               <input type="checkbox" id="m4-spm" />
-              已升級「優良打包法」
+              已升級「優良打包法」（影響支援武器補給包佔比）
             </label>
           </div>
+          <div class="m4-mode-hint">💡 提示：只建 1 階段放多人 = 純同時集火；建多階段各放 1 人 = 純依序切槍；混合配置 = 多段小隊戰術！</div>
+        </div>
+
+        <!-- Mode 4 Saved Scenarios & Share URL Bar -->
+        <div class="m3-save-wrap">
+          <div class="m3-save-bar">
+            <input type="text" id="m4-save-name" maxlength="28" placeholder="為這套戰術劇本命名（例：工廠三段速拆）..." />
+            <button type="button" id="m4-save-btn" class="btn-secondary btn-xs">💾 儲存情境</button>
+            <button type="button" id="m4-share-btn" class="btn-secondary btn-xs">🔗 複製分享連結</button>
+            <span id="m4-save-toast" class="m3-save-toast"></span>
+          </div>
+          <div id="m4-saved-list" class="m3-saved-list"></div>
         </div>
       </div>
 
-      <!-- Actions List -->
+      <!-- Multi-Phase Choreographer (Unlimited Phases & Actors) -->
       <div class="card">
         <div class="card-header-flex allparts-header">
           <div>
-            <h2 class="card-title">2. 攻擊動作列（2 ～ 4 條）</h2>
-            <p class="hint" style="margin:2px 0 0;">「依序接力」按 #1 → #2 → #3 → #4 順序執行；「同時集火」讓所有隊友同時開火，鎖定中的內層部位會自動等待外甲打破後才開始計傷。</p>
+            <h2 class="card-title">2. 多階段混合戰術編排（不設步驟上限）</h2>
+            <p class="hint" style="margin:2px 0 0;">每個階段可配置 1～多位隊友同時開火，並自訂何時自動轉場至下一階段（擊破指定部位、外甲解鎖、經過秒數或動作全數完成）。</p>
           </div>
-          <button type="button" id="m4-add-actor" class="btn-secondary">+ 新增動作列</button>
+          <button type="button" id="m4-add-phase" class="btn-secondary">+ 新增下一階段</button>
         </div>
-        <div id="m4-actors-list" class="m4-actors-grid"></div>
+        <div id="m4-phases-list" class="m4-phases-list"></div>
       </div>
 
       <!-- KPI Summary -->
       <div id="m4-kpis" class="kpi-grid"></div>
+
+      <!-- Phase Progress Strip -->
+      <div id="m4-phase-strip-card" class="card hidden">
+        <h2 class="card-title">階段轉場與耗時總覽</h2>
+        <div id="m4-phase-strip" class="m4-phase-strip"></div>
+      </div>
 
       <!-- HP Bars + Contributions -->
       <div class="m4-results-grid">
@@ -577,7 +595,7 @@
           <div class="m4-timeline-controls">
             <label class="checkbox-label" style="font-size:0.82rem;">
               <input type="checkbox" id="m4-timeline-showall" />
-              顯示逐發開火明細（預設僅顯示破甲／解鎖／換彈／DoT／擊殺等關鍵事件）
+              顯示逐發開火明細（預設僅顯示階段轉場／破甲／解鎖／換彈／DoT／擊殺等關鍵事件）
             </label>
           </div>
           <div id="m4-timeline-list" class="m4-timeline-list"></div>

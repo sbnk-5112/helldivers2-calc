@@ -7,7 +7,6 @@
   },
   "weapons": {
     "gp_20_ultimatum": {
-      "add": { "waveClear": 1.2 },
       "reason": "隨身副武即可擊發 Demo 50 核彈頭（穿盾直拆曲速船與近距瞬間爆破重甲）。"
     },
     "arc_3_arc_thrower": {
